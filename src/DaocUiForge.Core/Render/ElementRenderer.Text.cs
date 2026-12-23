@@ -463,7 +463,7 @@ public static partial class ElementRenderer
 
         if (s.Tag == "ChatControlDef" && s.Opt.ShowSampleData)
         {
-            DrawChat(c, s);
+            DrawChat(c, s, taT);
             return;
         }
 
@@ -520,8 +520,9 @@ public static partial class ElementRenderer
     /// <summary>
     /// Sample lines of the chat window. Lines in the reference data start with
     /// <c>~RRGGBB</c> — that is the colour of the line, not text.
+    /// The newest line sits at the bottom, as in the game.
     /// </summary>
-    private static void DrawChat(SKCanvas c, ElState s)
+    private static void DrawChat(SKCanvas c, ElState s, XElement? tpl)
     {
         // <BufferName> picks the text buffer (chat, system, …)
         string bufN = Xml.Tx(s.Def, "BufferName");
@@ -530,23 +531,21 @@ public static partial class ElementRenderer
             s.Ctx.Reference.Buffers.TryGetValue("chat", out lines);
         if (lines is null || lines.Count == 0) return;
 
-        string fn = s.FontName.Length > 0 ? s.FontName : "TokaFontRegular11";
-        // The chat sets line-height:1.25 — not the font's own line height.
-        float rowH = s.Fonts.SizePx(fn) * 1.25f;
-        var box = new SKRect(4, 2, (float)s.W - 4, (float)s.H - 2);  // padding:2px 4px
+        string fn = s.FontName.Length > 0 ? s.FontName : First(tpl, "FontName", "Font");
+        if (fn.Length == 0) fn = "TokaFontRegular11";
+
+        float rowH = TextDrawer.ClientLineHeight(s.Fonts, fn) + (float)Num(Xml.Tx(s.Def, "LinePadding"));
+        var off = Pt(s.Def, "TextOffset") ?? new SKPoint(4, 2);
+        var box = new SKRect(off.X, 0, (float)s.W - off.X, (float)s.H - off.Y);
         if (box.Width <= 0 || box.Height <= 0) return;
 
         c.Save();
         c.ClipRect(box);
-        float y = box.Top;
-        foreach (string line in lines)
+        float y = box.Bottom - rowH;
+        for (int i = lines.Count - 1; i >= 0 && y >= 0; i--, y -= rowH)
         {
-            if (y >= box.Bottom) break;
-            var (text, col) = SplitChatColor(line);
-            TextDrawer.Draw(c, s.Fonts, fn, text,
-                new SKRect(box.Left, y, box.Right, y + rowH), col,
-                HAlign.Start, VAlign.Center, shadowAlpha: 0, lineHeight: rowH);
-            y += rowH;
+            var (text, col) = SplitChatColor(lines[i]);
+            TextDrawer.DrawClientLine(c, s.Fonts, fn, text, box.Left, y, col);
         }
         c.Restore();
     }

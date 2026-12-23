@@ -139,6 +139,9 @@ public static partial class ElementRenderer
             if (cid == "1002" || cid == "1003") { top = winH - s.H - 4; left = 50; s.W -= 50; }
             else if (cid == "1001") { top = winH - 22; left = 28; }
             else if (cid == "1004") { top = winH - 22; left = 6; }
+            // The log fills the window down to 4 px above the input row, whatever
+            // <Height> says (measured in an in-game screenshot, 2026-12-23).
+            else if (def.Name.LocalName == "ChatControlDef") s.H = Math.Max(0, winH - pos.Y - 24);
         }
 
         // Read display text WITHOUT trimming: in DAoC packages leading

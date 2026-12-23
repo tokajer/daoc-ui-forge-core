@@ -37,11 +37,10 @@ public sealed class RenderOptions
     public bool ShowEditorHints { get; set; } = true;
 
     /// <summary>
-    /// Draw a placeholder for the client-native tab row of chat-style windows
-    /// (&lt;TabName&gt; on the WindowTemplate). Unlike &lt;TabsDef&gt; this is
-    /// chrome the client itself paints from a template no package carries —
-    /// neither DAoCEd nor the original HTML port ever drew it either. On by
-    /// default because, unlike the drag zone, it IS visible in the game.
+    /// Draw the client-native tab row of chat-style windows (&lt;TabName&gt; on
+    /// the WindowTemplate): from the package's <c>tab_button</c> template, or as
+    /// a dashed placeholder when the package has none. On by default because,
+    /// unlike the drag zone, it IS visible in the game.
     /// </summary>
     public bool ShowNativeTabs { get; set; } = true;
 }

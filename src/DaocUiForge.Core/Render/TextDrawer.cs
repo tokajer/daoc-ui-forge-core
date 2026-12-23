@@ -87,6 +87,46 @@ internal static class TextDrawer
         return widest;
     }
 
+    /// <summary>
+    /// Height of one chat line without &lt;LinePadding&gt;: ascender and descender
+    /// each rounded up. Measured in game: 15 px per line at font size 10, padding 1.
+    /// </summary>
+    public static float ClientLineHeight(FontProvider fonts, string? fontName)
+    {
+        using var paint = new SKPaint { Typeface = fonts.Typeface(fontName), TextSize = fonts.SizePx(fontName) };
+        return MathF.Ceiling(-paint.FontMetrics.Ascent) + MathF.Ceiling(paint.FontMetrics.Descent);
+    }
+
+    /// <summary>
+    /// Width of a line when every glyph advance is rounded up to whole pixels,
+    /// which is how the client spaces the chat log and its tabs.
+    /// </summary>
+    public static float ClientWidth(FontProvider fonts, string? fontName, string text)
+    {
+        using var paint = new SKPaint { Typeface = fonts.Typeface(fontName), TextSize = fonts.SizePx(fontName) };
+        return text.Sum(ch => MathF.Ceiling(paint.MeasureText(ch.ToString())));
+    }
+
+    /// <summary>One line with whole-pixel glyph advances, see <see cref="ClientWidth"/>.</summary>
+    public static void DrawClientLine(SKCanvas canvas, FontProvider fonts, string? fontName,
+        string text, float x, float top, SKColor color)
+    {
+        using var paint = new SKPaint
+        {
+            Typeface = fonts.Typeface(fontName),
+            TextSize = fonts.SizePx(fontName),
+            Color = color,
+            IsAntialias = true,
+        };
+        float baseline = top + MathF.Ceiling(-paint.FontMetrics.Ascent);
+        foreach (char ch in text)
+        {
+            string glyph = ch.ToString();
+            canvas.DrawText(glyph, x, baseline, paint);
+            x += MathF.Ceiling(paint.MeasureText(glyph));
+        }
+    }
+
     /// <summary>A run of text with its own colour inside one line.</summary>
     /// <param name="Text">The content.</param>
     /// <param name="Color">Colour of this run.</param>
