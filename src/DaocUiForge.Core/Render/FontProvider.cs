@@ -43,11 +43,18 @@ public sealed class FontProvider : IDisposable
         while (start > 0 && char.IsAsciiDigit(key[start - 1])) start--;
         double height = start < end && int.TryParse(key.AsSpan(start, end - start), out var n) ? n : 11;
 
+        // An unknown name still gets a typeface of the package, not a system font:
+        // the UI's own font is the closest thing to what the game shows.
+        bool bold = key.Contains("bold", StringComparison.OrdinalIgnoreCase);
+        var own = _pkg.Fonts.Values.FirstOrDefault(r => !string.IsNullOrEmpty(r.File) && r.Bold == bold)
+            ?? _pkg.Fonts.Values.FirstOrDefault(r => !string.IsNullOrEmpty(r.File));
+
         return new FontRef
         {
-            File = "",
+            File = own?.File ?? "",
             Height = height,
-            Bold = key.Contains("bold", StringComparison.OrdinalIgnoreCase),
+            LineHeight = own?.LineHeight ?? 0,
+            Bold = bold,
         };
     }
 

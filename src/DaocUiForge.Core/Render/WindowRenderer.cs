@@ -197,8 +197,9 @@ public static class WindowRenderer
                 int active = ctx.Options.ActiveTab is { } want
                     ? Math.Max(0, nativeTabs.FindIndex(n => n.Equals(want, StringComparison.OrdinalIgnoreCase)))
                     : 0;
-                Placeholders.NativeTabBar(canvas, new SKRect(padL, padT,
-                    padL + (float)declW, padT + NativeTabBarHeight), nativeTabs, active);
+                if (!DrawClientTabs(canvas, ctx, kids, nativeTabs, active, padL, padT))
+                    Placeholders.NativeTabBar(canvas, new SKRect(padL, padT,
+                        padL + (float)declW, padT + NativeTabBarHeight), nativeTabs, active);
             }
 
             canvas.Save();
@@ -217,7 +218,7 @@ public static class WindowRenderer
                 }
 
             // The guide goes above the elements (z-index:1 in the original).
-            if (overflow) Placeholders.DeclaredFrame(canvas, frame);
+            if (overflow && ctx.Options.ShowEditorHints) Placeholders.DeclaredFrame(canvas, frame);
         }
 
         return new RenderedWindow
@@ -239,6 +240,46 @@ public static class WindowRenderer
             Chrome = ReadChrome(node),
             HasEffects = HasEffects(kids),
         };
+    }
+
+    /// <summary>
+    /// The native tab row drawn from the package's <c>tab_button</c> template, the
+    /// name the client itself looks up. Padding, gap and the start at the chat log's
+    /// left edge are measured in game. False when the package has no such template.
+    /// </summary>
+    private static bool DrawClientTabs(SKCanvas canvas, RenderContext ctx, List<XElement> kids,
+        List<string> names, int active, int padL, int padT)
+    {
+        const float TEXT_PADDING = 8, GAP = 2;
+
+        var button = Ingest.PackageLoader.FindTemplate(ctx.Package, "tab_button", "HorizontalResizeButtonTemplate");
+        if (button is null || button.Name.LocalName != "HorizontalResizeButtonTemplate") return false;
+
+        var font = Xml.Sub(button, "Font");
+        string fontName = Xml.NameOf(font, "TokaFontRegular10");
+        double height = Num(Xml.Tx(button, "Height"), NativeTabBarHeight);
+        var chat = kids.FirstOrDefault(k => k.Name.LocalName == "ChatControlDef");
+        float x = padL + (Pt(chat, "Position")?.X ?? 0);
+        float textTop = (float)Math.Floor((height - TextDrawer.ClientLineHeight(ctx.Fonts, fontName)) / 2);
+
+        for (int i = 0; i < names.Count; i++)
+        {
+            bool on = i == active;
+            float textWidth = TextDrawer.ClientWidth(ctx.Fonts, fontName, names[i]);
+            float width = textWidth + TEXT_PADDING;
+            var background = ctx.FindTemplate(Xml.Tx(button, on ? "Pressed" : "Normal"), "HorizontalResizeImageTemplate");
+
+            canvas.Save();
+            canvas.Translate(x, padT);
+            canvas.ClipRect(new SKRect(0, 0, width, (float)height));
+            NineSlice.DrawTemplate(canvas, ctx.Textures, background, width, height);
+            TextDrawer.DrawClientLine(canvas, ctx.Fonts, fontName, names[i], TEXT_PADDING / 2, textTop,
+                ColorOf(font, on ? "ColorPressed" : "ColorNormal", SKColors.White));
+            canvas.Restore();
+            x += width + GAP;
+        }
+
+        return true;
     }
 
     /// <summary>

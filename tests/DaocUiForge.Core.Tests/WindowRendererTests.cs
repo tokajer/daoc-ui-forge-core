@@ -519,6 +519,83 @@ public class WindowRendererTests
     }
 
     [Fact]
+    public void TabName_UsesTheTabButtonTemplateOfThePackage()
+    {
+        var pkg = Pkg("""
+            <Interface>
+              <Texture><Name>tex</Name><File>t.png</File></Texture>
+              <HorizontalResizeImageTemplate><Name>tab_bg</Name><Height>17</Height>
+                <LeftWidth>2</LeftWidth><RepeatWidth>4</RepeatWidth><RightWidth>2</RightWidth>
+                <Texture><TextureName>tex</TextureName>
+                  <Left><X>0</X><Y>0</Y></Left><Repeat><X>2</X><Y>0</Y></Repeat><Right><X>6</X><Y>0</Y></Right>
+                </Texture>
+              </HorizontalResizeImageTemplate>
+              <HorizontalResizeButtonTemplate><Name>tab_button</Name><Height>17</Height>
+                <Normal>tab_bg</Normal><Pressed>tab_bg</Pressed>
+              </HorizontalResizeButtonTemplate>
+              <WindowTemplate><Name>w</Name>
+                <Width>60</Width><Height>40</Height>
+                <TabName>Main</TabName>
+              </WindowTemplate>
+            </Interface>
+            """, ("t.png", SolidPng(16, 32, SKColors.Red)));
+
+        using var res = Render(pkg, "w");
+
+        Assert.Equal(SKColors.Red, res.Bitmap.GetPixel(1, 1));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Overflow_DrawsTheDeclaredFrameOnlyAsAnEditorHint(bool showHints)
+    {
+        var pkg = Pkg("""
+            <Interface><WindowTemplate><Name>w</Name>
+              <Width>20</Width><Height>20</Height>
+              <InvisibleButtonDef><Position><X>10</X><Y>10</Y></Position><Width>30</Width><Height>30</Height></InvisibleButtonDef>
+            </WindowTemplate></Interface>
+            """);
+
+        using var res = Render(pkg, "w", new RenderOptions { ShowEditorHints = showHints });
+
+        Assert.Equal(showHints, res.Bitmap.Pixels.Any(p => p.Alpha > 0));
+    }
+
+    [Fact]
+    public void Chat_StartsAtTheBottomAndUsesTheTemplateFont()
+    {
+        int TopOfText(int height)
+        {
+            var pkg = Pkg($"""
+                <Interface>
+                  <TTFFont><Name>f</Name><Height>{height}</Height></TTFFont>
+                  <FullResizeImageTemplate><Name>empty</Name></FullResizeImageTemplate>
+                  <ChatControlTemplate><Name>chat</Name><FontName>f</FontName></ChatControlTemplate>
+                  <WindowTemplate><Name>chat</Name>
+                    <Width>400</Width><Height>600</Height>
+                    <ChatControlDef><ControlId>1000</ControlId><Position><X>0</X><Y>0</Y></Position>
+                      <TemplateName>chat</TemplateName><LinePadding>1</LinePadding>
+                      <TextOffset><X>9</X><Y>8</Y></TextOffset>
+                      <Width>400</Width><Height>84</Height><BufferName>chat</BufferName></ChatControlDef>
+                  </WindowTemplate>
+                </Interface>
+                """);
+            using var res = Render(pkg, "chat");
+            var empty = res.Bitmap.GetPixel(200, 5);
+            for (int y = 5; y < 570; y++)
+                for (int x = 9; x < 60; x++)
+                    if (res.Bitmap.GetPixel(x, y) != empty) return y;
+            return -1;
+        }
+
+        int small = TopOfText(10), large = TopOfText(20);
+
+        Assert.True(small > 300, $"text should sit at the bottom, starts at {small}");
+        Assert.True(large > 0 && large < small, "a larger template font must take more room");
+    }
+
+    [Fact]
     public void WithoutTabName_NothingIsPainted()
     {
         var pkg = Pkg("""
