@@ -64,20 +64,31 @@ public static class WindowRenderer
         new(@"^group_color\d+$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     /// <summary>Draw one window of the package.</summary>
-    public static RenderedWindow Render(RenderContext ctx, WindowDef win) =>
-        Render(ctx, win.Node);
+    /// <param name="size">The size a player gave it, null for the declared one.</param>
+    /// <param name="tabNames">The chat tabs a player set up instead of the declared ones.</param>
+    public static RenderedWindow Render(RenderContext ctx, WindowDef win,
+        (int W, int H)? size = null, IReadOnlyList<string>? tabNames = null) =>
+        Render(ctx, win.Node, size, tabNames);
 
     /// <summary>
     /// Draw a &lt;WindowTemplate&gt; node. An overload of its own because
     /// tests and the template browser only have the node, not a
     /// <see cref="WindowDef"/>.
     /// </summary>
-    public static RenderedWindow Render(RenderContext ctx, XElement node)
+    public static RenderedWindow Render(RenderContext ctx, XElement node,
+        (int W, int H)? size = null, IReadOnlyList<string>? tabNames = null)
     {
         // Missing size: 300 × 200, as in the original (line 2007).
         double declW = Num(Xml.Tx(node, "Width"), 300);
         double declH = Num(Xml.Tx(node, "Height"), 200);
         ctx.WindowId = Xml.NameOf(node);
+
+        (ctx.GainW, ctx.GainH) = (0, 0);
+        if (size is { } given)
+        {
+            (ctx.GainW, ctx.GainH) = (given.W - declW, given.H - declH);
+            (declW, declH) = (given.W, given.H);
+        }
 
         // Only children whose name ends in "Def" are elements. Anything else
         // (TabsDef siblings such as TabControl, metadata) is not.
@@ -108,6 +119,7 @@ public static class WindowRenderer
             .Select(e => (e.Value ?? "").Trim())
             .Where(s => s.Length > 0)
             .ToList();
+        if (tabNames is { Count: > 0 }) nativeTabs = tabNames.ToList();
         ctx.NativeTabBandHeight = ctx.Options.ShowNativeTabs && nativeTabs.Count > 0
             ? NativeTabBarHeight : 0;
 

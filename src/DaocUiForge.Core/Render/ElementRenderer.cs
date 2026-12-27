@@ -113,8 +113,8 @@ public static partial class ElementRenderer
            just as it does without the flag. */
         if (s.Align is not null)
         {
-            if (s.W > 0 && Flag(s.Align, "GrowWidth")) s.W += Math.Max(0, ctx.GrowW - winW);
-            if (s.H > 0 && Flag(s.Align, "GrowHeight")) s.H += Math.Max(0, ctx.GrowH - winH);
+            if (s.W > 0 && Flag(s.Align, "GrowWidth")) s.W = Math.Max(1, s.W + Math.Max(0, ctx.GrowW - winW) + ctx.GainW);
+            if (s.H > 0 && Flag(s.Align, "GrowHeight")) s.H = Math.Max(1, s.H + Math.Max(0, ctx.GrowH - winH) + ctx.GainH);
         }
 
         /* The "chat" window's type-to-chat row (ControlId 1001-1004) is not

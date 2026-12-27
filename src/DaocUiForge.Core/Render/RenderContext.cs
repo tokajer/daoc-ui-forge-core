@@ -40,6 +40,11 @@ public sealed class RenderContext : IDisposable
 
     internal double GrowH { get; set; }
 
+    /// <summary>What the player's size adds to the declared one, negative when smaller.</summary>
+    internal double GainW { get; set; }
+
+    internal double GainH { get; set; }
+
     /// <summary>
     /// Height of the native &lt;TabName&gt; placeholder band (see
     /// <see cref="Placeholders.NativeTabBar"/>), 0 when the window has none.

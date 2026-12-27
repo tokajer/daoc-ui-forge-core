@@ -11,7 +11,7 @@ namespace DaocUiForge.Core.Model;
 /// </summary>
 public static class WindowEvents
 {
-    private static readonly Dictionary<string, string> Aliases = new(StringComparer.Ordinal)
+    internal static readonly Dictionary<string, string> Aliases = new(StringComparer.Ordinal)
     {
         ["journal"] = "newquestjournal",
         ["keyboardconfig"] = "keyconfig",
@@ -63,12 +63,15 @@ public static class WindowEvents
         return own && !ev.StartsWith("Toggle", StringComparison.OrdinalIgnoreCase) ? null : target;
     }
 
+    /// <summary>One of the pages below the character index, of which only one is open.</summary>
+    public static bool IsStatsPage(string windowId) => IndexTabs.ContainsValue(Normalize(windowId));
+
     /// <summary>Does the click close the window the element is in?</summary>
     public static bool Closes(XElement def) =>
         def.Name.LocalName is "ButtonDef" or "HorizontalResizeButtonDef"
         && Xml.Tx(def, "Label").ToLowerInvariant() is "ok" or "cancel" or "close" or "accept" or "decline";
 
-    private static string Normalize(string name)
+    internal static string Normalize(string name)
     {
         string s = name.Trim().ToLowerInvariant().Replace("_", "");
         if (s.StartsWith("toggle", StringComparison.Ordinal)) s = s[6..];
