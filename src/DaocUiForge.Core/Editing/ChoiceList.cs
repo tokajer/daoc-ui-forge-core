@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using DaocUiForge.Core.Model;
 using DaocUiForge.Core.Reference;
@@ -10,7 +11,8 @@ namespace DaocUiForge.Core.Editing;
 /// <param name="Label">What the user reads and filters on.</param>
 /// <param name="Value">What is written into the XML.</param>
 /// <param name="Hint">A dim note beside it — the type, a sample value, a description.</param>
-public readonly record struct Choice(string Label, string Value, string Hint = "");
+/// <param name="Group">The heading it stands under, or empty in a list without any.</param>
+public readonly record struct Choice(string Label, string Value, string Hint = "", string Group = "");
 
 /// <summary>
 /// The lists behind the "…" buttons of the property editor. Ported from the
@@ -35,12 +37,15 @@ public static class ChoiceList
     /// hint. <c>none</c> is offered explicitly: the format uses that name for
     /// "deliberately without a template", and it is not a fault.
     /// </summary>
-    public static List<Choice> Templates(Package pkg)
+    /// <param name="types">Only these types, see <see cref="TemplateTypesFor"/>. Null for all.</param>
+    public static List<Choice> Templates(Package pkg, IReadOnlyCollection<string>? types = null)
     {
         var list = new List<Choice>();
 
         foreach (var (type, byName) in pkg.Templates)
         {
+            if (types is not null && !types.Contains(type, StringComparer.OrdinalIgnoreCase)) continue;
+
             // "ButtonTemplate" reads better as "Button" beside the name.
             string hint = type.EndsWith("Template", StringComparison.Ordinal)
                 ? type[..^"Template".Length]
@@ -55,6 +60,20 @@ public static class ChoiceList
         list.Insert(1, new Choice("none", "none", T("invisible on purpose")));
         return list;
     }
+
+    /// <summary>
+    /// The template types a field of an element can hold: a button takes button
+    /// templates and nothing else. The stock interfaces keep to this without exception.
+    /// </summary>
+    public static string[] TemplateTypesFor(string def, string tag) => tag switch
+    {
+        "HRButtonTemplateName" => ["HorizontalResizeButtonTemplate"],
+        "ImageAreaTemplateName" => ["ImageAreaTemplate"],
+        "IconTemplate" or "IconTemplateName" => ["IconTemplate"],
+        _ when def == "DockableIconDef" => ["IconTemplate"],
+        _ when def.EndsWith("EditBoxDef", StringComparison.OrdinalIgnoreCase) => ["EditBoxTemplate"],
+        _ => [Regex.Replace(def, "Def$", "") + "Template"],
+    };
 
     /// <summary>
     /// The template types the package uses, with how many of each — the list
@@ -196,14 +215,43 @@ public static class ChoiceList
         return list;
     }
 
-    /// <summary>Events from the DAoCEd reference data, with their description.</summary>
+    /// <summary>
+    /// Which heading an event stands under, by the start of its name. The first match
+    /// counts. A description that starts with "/" names the game command.
+    /// </summary>
+    private static readonly (string Pattern, string Group)[] EventGroups =
+    {
+        ("^(Toggle|Show|Hide)Custom", "Custom windows"),
+        ("^(Toggle(?!AttackMode)|Show|(Help|Journal|Friends|Community)$)", "Windows"),
+        ("^(SelectGroup|Group)", "Group"),
+        ("^Com[A-Z]", "Guild, alliance and friends"),
+        ("^(NewQuest|RemoveQuest|Train|NewTrain|Respec|MasterLevel)", "Quests and training"),
+        ("^(MiniInfo|Delve|SubclassDelve|RemoveConc|ConcQuick|QuickBar)", "Items and spells"),
+        ("^Pet", "Pet"),
+        ("^(Quiver|Siege)", "Quiver and siege"),
+        ("^(Warmap|Keep|Hookpoint|MinoRelic)", "War map and keeps"),
+        ("^(Context|ChatRename)", "Chat and context menu"),
+        ("^(Trade|MoneySelector|ValueChooser)", "Money and values"),
+        ("", "Other events"),
+    };
+
+    private const string Commands = "Game commands";
+
+    private static string GroupOf(string name, string description) =>
+        description.StartsWith('/') ? Commands : EventGroups.First(g => Regex.IsMatch(name, g.Pattern)).Group;
+
+    /// <summary>The events of the client with their description, under headings, the game commands first.</summary>
     public static List<Choice> Events(ReferenceData? data = null)
     {
         data ??= ReferenceData.Default;
 
+        var order = EventGroups.Select(g => g.Group).Prepend(Commands).ToList();
         var list = data.Events
-            .Select(e => new Choice(e.Key, e.Key, Shorten(Plain(e.Value), 40)))
-            .OrderBy(c => c.Label, StringComparer.OrdinalIgnoreCase)
+            .Select(e => (e.Key, e.Value, Group: GroupOf(e.Key, e.Value)))
+            .OrderBy(e => order.IndexOf(e.Group))
+            // Custom2 before Custom10
+            .ThenBy(e => Regex.Replace(e.Key, @"\d+", m => m.Value.PadLeft(3, '0')), StringComparer.OrdinalIgnoreCase)
+            .Select(e => new Choice(e.Key, e.Key, T(Plain(e.Value)), T(e.Group)))
             .ToList();
 
         list.Insert(0, None);
@@ -226,12 +274,14 @@ public static class ChoiceList
 
     /// <summary>
     /// Filter a list the way the original's overlay does: case-insensitive on
-    /// the label, everything when the query is empty.
+    /// the label, everything when the query is empty. Under headings the hint counts
+    /// too, so "/bonuses" finds its event.
     /// </summary>
     public static IEnumerable<Choice> Filter(IEnumerable<Choice> items, string? query)
     {
         if (string.IsNullOrWhiteSpace(query)) return items;
         return items.Where(c =>
-            c.Label.Contains(query, StringComparison.OrdinalIgnoreCase));
+            c.Label.Contains(query, StringComparison.OrdinalIgnoreCase)
+            || (c.Group.Length > 0 && c.Hint.Contains(query, StringComparison.OrdinalIgnoreCase)));
     }
 }

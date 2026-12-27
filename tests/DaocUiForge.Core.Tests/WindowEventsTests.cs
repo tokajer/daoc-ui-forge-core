@@ -32,6 +32,13 @@ public class WindowEventsTests
         Assert.Equal(window, WindowEvents.Target(pkg, def)?.Id);
     }
 
+    [Theory]
+    [InlineData("ToggleCustom4", "custom4_window")]
+    [InlineData("HideCustom4", "custom4_window")]
+    [InlineData("Sprint", null)]
+    public void AnEvent_LeadsToItsWindowByNameAlone(string ev, string? window) =>
+        Assert.Equal(window, WindowEvents.Target(Pkg("custom4_window", "help"), ev)?.Id);
+
     [Fact]
     public void WhatOpensNothing_HasNoTarget()
     {

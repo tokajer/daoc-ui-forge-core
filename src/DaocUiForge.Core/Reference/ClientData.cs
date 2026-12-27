@@ -134,20 +134,28 @@ public static class ClientData
     /// when the client shows none.
     /// </summary>
     /// <param name="buffOf">What spells add to a value. The client names that in a line of its own.</param>
+    /// <param name="bonusOf">What items (with their cap) and realm abilities add.</param>
     public static IReadOnlyList<(string Number, string Words)> TooltipLines(string id, Func<string, string> valueOf,
-        Func<string, int>? buffOf = null)
+        Func<string, int>? buffOf = null, Func<string, (int Item, int Cap, int Realm)>? bonusOf = null)
     {
         if (int.TryParse(id, out int n) && n >= 1 && n <= Values.Length)
         {
             var (name, adapter) = Values[n - 1];
             string value = valueOf(adapter);
-            if (n <= 8 && buffOf?.Invoke(adapter) is { } buff and not 0 && int.TryParse(value, out int total))
-                return new[]
+            if (n <= 8 && int.TryParse(value, out int total))
+            {
+                int buff = buffOf?.Invoke(adapter) ?? 0;
+                var (item, cap, realm) = bonusOf?.Invoke(adapter) ?? default;
+                var lines = new List<(string, string)>
                 {
-                    (value, $" {name} Total"), ($"{total - buff}", " Base"),
-                    // Two signs in front of what is taken away: the client writes it like that.
-                    (buff > 0 ? $"+{buff}" : $"-{buff}", " Buffs/Debuffs"),
+                    (value, $" {name} Total"), ($"{total - buff - item - realm}", " Base"),
                 };
+                if (item != 0) lines.Add(($"+{item}/{cap}", " Item Bonus"));
+                if (realm != 0) lines.Add(($"+{realm}", " Realm Ability Bonus"));
+                // Two signs in front of what is taken away: the client writes it like that.
+                if (buff != 0) lines.Add((buff > 0 ? $"+{buff}" : $"-{buff}", " Buffs/Debuffs"));
+                return lines;
+            }
             return n <= 8
                 ? new[] { (value, $" {name} Total"), (value, " Base") }
                 : new[] { ($"{value} / 0%", $" {name} Total"), (value, " Base") };

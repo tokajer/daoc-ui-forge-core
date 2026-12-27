@@ -53,6 +53,10 @@ public sealed class ReferenceData
     /// <summary>What the effects add to the value of an adapter, or take from it.</summary>
     public int BuffOf(string adapter) => Effects.Where(e => e.Adapter == adapter).Sum(e => e.Amount);
 
+    /// <summary>What items and realm abilities add to an attribute, by adapter, with the cap of the items.</summary>
+    public IReadOnlyDictionary<string, (int Item, int Cap, int Realm)> Bonuses { get; private init; } =
+        new Dictionary<string, (int, int, int)>();
+
     /// <summary>The icons on each quickbar, empty for an empty slot.</summary>
     public IReadOnlyList<IReadOnlyList<string>> Quickbars { get; }
 
@@ -103,7 +107,7 @@ public sealed class ReferenceData
         return new ReferenceData(
             Merge(Current, current), Merge(Max, max), Merge(Texts, texts),
             Merge(Colors, colors), Events, Merge(Buffers, buffers, StringComparer.OrdinalIgnoreCase),
-            Columns, Headers, Icons, effects ?? Effects, Quickbars);
+            Columns, Headers, Icons, effects ?? Effects, Quickbars) { Bonuses = Bonuses };
     }
 
     private static IReadOnlyDictionary<string, T> Merge<T>(IReadOnlyDictionary<string, T> baseline,
@@ -171,7 +175,10 @@ public sealed class ReferenceData
                 kv => kv.Value.Select(h => (h[0].GetString()!, h[1].GetInt32())).ToArray()),
             demo.icons,
             demo.effects.Select(e => new SpellEffect(e.icon, e.seconds, e.name, e.Facts(), e.text, e.adapter, e.amount)).ToArray(),
-            demo.quickbars);
+            demo.quickbars)
+        {
+            Bonuses = demo.bonuses.ToDictionary(kv => kv.Key, kv => (kv.Value[0], kv.Value[1], kv.Value[2])),
+        };
     }
 
     /// <summary>
@@ -183,7 +190,8 @@ public sealed class ReferenceData
     /// </summary>
     private sealed record Demo(Dictionary<string, string> s, Dictionary<string, string> t, Dictionary<string, string> colors,
         Dictionary<string, int[]> columns, Dictionary<string, JsonElement[][]> headers,
-        Dictionary<string, string> icons, DemoEffect[] effects, string[][] quickbars);
+        Dictionary<string, string> icons, DemoEffect[] effects, string[][] quickbars,
+        Dictionary<string, int[]> bonuses);
 
     private sealed record DemoEffect(string icon, string name, int level, string duration, string target, int range,
         string cast, string text, string? cost = null, int seconds = 0, string adapter = "", int amount = 0)

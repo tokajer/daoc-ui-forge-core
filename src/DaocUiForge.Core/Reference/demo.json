@@ -8,7 +8,7 @@
     "stats_armor_factor": "605",
     "stats_strength": "100",
     "stats_constitution": "179",
-    "stats_dexterity": "132",
+    "stats_dexterity": "217",
     "stats_quickness": "55",
     "stats_intelligence": "60",
     "stats_empathy": "93",
@@ -314,7 +314,7 @@
     "alb_low_pop_rp_bonus": "",
     "mid_low_pop_rp_bonus": "",
     "hib_low_pop_rp_bonus": "",
-    "stats_additional_info": "Prof: {stats_path}\nOrder: {stats_order}\nCraft Title: {craft_title}\nGuild: {guild_name}\nGuild Rank: {guild_rank}\nRealm Title: {realm_title}\nTitle: {stats_title}\nRealm Rank: {realm_rank} L{realm_level}\nRealm Skill Points: {realm_skillpoints}\nBounty Points: {bounty_points}\nML: {master_title} {master_rank}\nRace: {stats_race}\nBase Class: {stats_base_class}\nClass: {stats_profession}\nClass Rank: {class_rank}\nChampion Title: {champion_title}",
+    "stats_additional_info": "Prof: {stats_path}\nCraft Title: {craft_title}\nGuild: {guild_name}\nGuild Rank: {guild_rank}\nRealm Title: {realm_title}\nTitle: {stats_title}\nRealm Rank: {realm_rank} L{realm_level}\nRealm Skill Points: {realm_skillpoints}\nBounty Points: {bounty_points}\nML: {master_title} {master_rank}\nRace: {stats_race}\nBase Class: {stats_base_class}\nClass: {stats_profession}\nClass Rank: {class_rank}\nChampion Title: {champion_title}",
     "stats_specs": "#!|Regrowth\t16+10\n#!|Nurture\t43+10\n#!|Music\t47+7\n#!|Blades\t29+4\n#!|Blunt\t1+4",
     "stats_abil": "#1602|Sprint\n#|Weaponry: Blunt\n#|Weaponry: Staves\n#|Armor Ability: Reinforced\n#|Weaponry: Blades\n#|Shield Ability: Small Shields\n#|Weaponry: Instruments",
     "stats_trades": "#1628|Weaponcraft\t134\n#1627|Armorcraft\t400\n#1626|Siegecraft\t58\n#1625|Alchemy\t1\n#1624|Metalworking\t275\n#1623|Leathercrafting\t397\n#1620|Clothworking\t396\n#1616|Gemcutting\t1\n#1621|Herbcraft\t1\n#1622|Tailoring\t170\n#1619|Fletching\t1\n#1618|Spellcrafting\t1\n#1617|Woodworking\t1",
@@ -377,6 +377,9 @@
   "headers": {
     "guild_members": [["Name", 5], ["Lvl", 157], ["Class", 182], ["Rnk", 217], ["Grp", 242], ["Zone/Last Online", 267], ["Note", 372]]
   },
+  "bonuses": {
+    "stats_strength": [50, 75, 0], "stats_constitution": [69, 94, 0], "stats_dexterity": [68, 94, 22], "stats_charisma": [75, 75, 15]
+  },
   "effects": [
     {"icon": "132,3,-1,-1,-1,-1,-1,-1,-1,104", "name": "Clear Horizon", "level": 50, "duration": "6 seconds", "target": "Group", "range": 2000,
      "cast": "3.0 seconds", "text": "The target's speed is increased to 204% of normal."},
@@ -385,7 +388,7 @@
     {"icon": "10,3", "name": "Redwood's Girth", "level": 43, "duration": "Concentration", "cost": "Concentration cost: 16", "target": "Realm", "range": 1000,
      "cast": "3.0 seconds", "text": "Increases the target's constitution by 50.", "adapter": "stats_constitution", "amount": 50},
     {"icon": "206,3", "name": "Dexterity of the Wolf", "level": 48, "duration": "Concentration", "cost": "Concentration cost: 18", "target": "Realm", "range": 1000,
-     "cast": "3.0 seconds", "text": "Increases the target's dexterity by 50.", "adapter": "stats_dexterity", "amount": 50},
+     "cast": "3.0 seconds", "text": "Increases the target's dexterity by 57.", "adapter": "stats_dexterity", "amount": 57},
     {"icon": "112,0", "seconds": 55, "name": "Weaken Body", "level": 20, "duration": "1 minute", "cost": "Power cost: 8", "target": "Enemy", "range": 1500,
      "cast": "Instant", "text": "Decreases your strength by 20 for 1 minute.", "adapter": "stats_strength", "amount": -20}
   ],

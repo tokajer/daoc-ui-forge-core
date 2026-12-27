@@ -23,6 +23,10 @@ public static class WindowEvents
         ["floatchampxp"] = "floatchampexp",
         ["floatrealmxp"] = "floatrealmexp",
         ["friends"] = "minifriends",
+        ["hibwarmap"] = "realmwarhib",
+        ["midwarmap"] = "realmwarmid",
+        ["albwarmap"] = "realmwaralb",
+        ["agramonwarmap"] = "realmwaragramon",
         ["statsskills"] = "statsspecabil",
         ["statsstyles"] = "statscombat",
         // These three print their answer into the info window.
@@ -68,6 +72,8 @@ public static class WindowEvents
                 : Buttons.TryGetValue($"{window}/{id}", out key!))) return null;
         }
 
+        // A window of its own, unlike "Bonuses", which prints into the info window.
+        if (ev.Equals("ToggleBonuses", StringComparison.OrdinalIgnoreCase)) key = "realmbonuses";
         if (Aliases.TryGetValue(key, out string? alias)) key = alias;
         var target = pkg.Windows.FirstOrDefault(w => Normalize(w.Id) == key);
         if (key == "statsinventory" && Render.Inventory.Available(pkg)) target ??= Render.Inventory.Window;
@@ -76,6 +82,11 @@ public static class WindowEvents
         bool own = target is not null && ReferenceEquals(target.Node, def.Parent);
         return own && !ev.StartsWith("Toggle", StringComparison.OrdinalIgnoreCase) ? null : target;
     }
+
+    /// <summary>The window an event shows or hides, or null.</summary>
+    public static WindowDef? Target(Package pkg, string ev) =>
+        Target(pkg, new XElement("ButtonDef", new XElement("OnClickEvent",
+            ev.StartsWith("HideCustom", StringComparison.OrdinalIgnoreCase) ? ev[4..] : ev)));
 
     /// <summary>One of the pages of the war map, of which only one is open.</summary>
     public static bool IsWarMap(string windowId) => Reference.ClientData.IsWarMap(windowId);

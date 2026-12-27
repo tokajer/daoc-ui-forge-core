@@ -15,9 +15,9 @@ public class SimulationTests
     {
         Assert.Equal(("100", "FF0000"), (Data.Current["stats_strength"], Data.Colors["stats_strength_color"]));
         Assert.Equal(("179", "9CFF85"), (Data.Current["stats_constitution"], Data.Colors["stats_constitution_color"]));
-        Assert.Equal(("132", "9CFF85"), (Data.Current["stats_dexterity"], Data.Colors["stats_dexterity_color"]));
+        Assert.Equal(("217", "9CFF85"), (Data.Current["stats_dexterity"], Data.Colors["stats_dexterity_color"]));
         Assert.Contains(Data.Effects, e => e.Seconds > 0);
-        Assert.Equal((-20, 50, 50, 0), (Data.BuffOf("stats_strength"), Data.BuffOf("stats_constitution"),
+        Assert.Equal((-20, 50, 57, 0), (Data.BuffOf("stats_strength"), Data.BuffOf("stats_constitution"),
             Data.BuffOf("stats_dexterity"), Data.BuffOf("stats_piety")));
         Assert.Equal(3, Data.Quickbars.Count);
     }

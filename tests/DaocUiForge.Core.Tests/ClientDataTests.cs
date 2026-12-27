@@ -128,6 +128,18 @@ public class ClientDataTests
     }
 
     [Fact]
+    public void AnAttributeTooltip_NamesItemsAndRealmAbilities()
+    {
+        var data = ReferenceData.Default;
+        Assert.Equal(new[]
+            {
+                ("217", " Dexterity Total"), ("70", " Base"), ("+68/94", " Item Bonus"),
+                ("+22", " Realm Ability Bonus"), ("+57", " Buffs/Debuffs"),
+            },
+            ClientData.TooltipLines("2", a => data.Current[a], data.BuffOf, a => data.Bonuses.GetValueOrDefault(a)));
+    }
+
+    [Fact]
     public void AnUnknownTooltip_IsEmpty()
     {
         Assert.Empty(ClientData.TooltipLines("99999", _ => ""));

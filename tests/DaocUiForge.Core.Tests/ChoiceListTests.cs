@@ -210,4 +210,45 @@ public class ChoiceListTests
         Assert.Equal(2, ChoiceList.Filter(items, null).Count());
         Assert.Empty(ChoiceList.Filter(items, "nothing"));
     }
+
+    /// <summary>A button takes button templates and nothing else.</summary>
+    [Theory]
+    [InlineData("ButtonDef", "TemplateName", "ButtonTemplate")]
+    [InlineData("FullResizeImageDef", "TemplateName", "FullResizeImageTemplate")]
+    [InlineData("ClickableEditBoxDef", "TemplateName", "EditBoxTemplate")]
+    [InlineData("HorizontalResizeImageButtonDef", "HRButtonTemplateName", "HorizontalResizeButtonTemplate")]
+    [InlineData("HorizontalResizeImageButtonDef", "ImageAreaTemplateName", "ImageAreaTemplate")]
+    [InlineData("ListBoxDef", "IconTemplate", "IconTemplate")]
+    [InlineData("ListBoxDef", "TemplateName", "ListBoxTemplate")]
+    [InlineData("DockableIconDef", "IconTemplateName", "IconTemplate")]
+    public void A_field_takes_one_type_of_template(string def, string tag, string type) =>
+        Assert.Equal(new[] { type }, ChoiceList.TemplateTypesFor(def, tag));
+
+    [Fact]
+    public void Templates_can_be_limited_to_a_type()
+    {
+        var pkg = PackageWithTemplates();
+        Assert.Equal(new[] { "", "none", "alpha_button", "zeta_button" },
+            ChoiceList.Templates(pkg, ChoiceList.TemplateTypesFor("ButtonDef", "TemplateName")).Select(c => c.Value));
+
+        // The format spells this one both ways.
+        pkg.Templates["VerticalStatusBarTemplate"] = new() { ["bar"] = new XElement("VerticalStatusBarTemplate") };
+        Assert.Contains(ChoiceList.Templates(pkg, ChoiceList.TemplateTypesFor("VerticalStatusbarDef", "TemplateName")),
+            c => c.Value == "bar");
+    }
+
+    [Fact]
+    public void A_game_command_is_found_by_what_a_player_types()
+    {
+        var events = ChoiceList.Events();
+        var hit = ChoiceList.Filter(events, "/bonuses").First();
+        Assert.Equal("Bonuses", hit.Value);
+        Assert.Equal("Game commands", hit.Group);
+        Assert.All(events.Skip(1), c => Assert.True(c.Group.Length > 0 && c.Hint.Length > 0, c.Value));
+        Assert.Equal("Custom windows", events.First(c => c.Value == "ToggleCustom3").Group);
+
+        // Every group stands in one piece.
+        var groups = events.Select(c => c.Group).ToList();
+        Assert.Equal(groups.Distinct().Count(), groups.Where((g, i) => i == 0 || groups[i - 1] != g).Count());
+    }
 }

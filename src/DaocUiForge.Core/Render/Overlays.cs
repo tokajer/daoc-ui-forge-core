@@ -51,21 +51,83 @@ public static class Overlays
 
     /// <summary>
     /// The tooltip of an element, or null. The client draws the numbers white and
-    /// the words light grey, on the template <c>tool_tip_background</c>. What spells
-    /// add is green, what they take is red.
+    /// the words light grey, on the template <c>tool_tip_background</c>; the values of
+    /// the character stand in the frame of the Eden launcher. What is added is green,
+    /// what is taken is red.
     /// </summary>
     public static SKBitmap? Tooltip(RenderContext ctx, XElement def)
     {
         var lines = ClientData.TooltipLines(Xml.Tx(def, "ToolTipID"),
-            adapter => SampleData.For(adapter, 0, ctx.Reference) ?? "", ctx.Reference.BuffOf);
+            adapter => SampleData.For(adapter, 0, ctx.Reference) ?? "", ctx.Reference.BuffOf,
+            adapter => ctx.Reference.Bonuses.GetValueOrDefault(adapter));
         if (lines.Count == 0) return null;
 
-        return Tooltip(ctx, 5, lines.Select(l => new[]
+        return lines.Count == 1 ? Tooltip(ctx, 5, new[] { new[] { (lines[0].Words, Words) } }) : ValueTooltip(ctx, def, lines);
+    }
+
+    /// <summary>
+    /// The tooltip of an attribute or resistance as the Eden launcher draws it, measured in
+    /// game: a round frame, a larger first line, every other row tinted. The font is the
+    /// one the window writes its values in.
+    /// </summary>
+    private static SKBitmap ValueTooltip(RenderContext ctx, XElement def, IReadOnlyList<(string Number, string Words)> lines)
+    {
+        const float pitch = 14.5f, left = 9;
+        string font = def.Parent?.Elements("ScalarLabelDef").Select(e => Xml.Tx(e, "FontName"))
+            .FirstOrDefault(f => f.Length > 0) ?? TooltipFont;
+        using var paint = new SKPaint { Typeface = ctx.Fonts.Typeface(font), IsAntialias = true, SubpixelText = true };
+
+        IEnumerable<(string Text, SKColor Color)> Runs((string Number, string Words) line)
         {
-            (l.Number, !l.Words.EndsWith("Debuffs", StringComparison.Ordinal) ? SKColors.White
-                : l.Number[0] == '+' ? new SKColor(0, 255, 0) : new SKColor(255, 0, 0)),
-            (l.Words, Words),
-        }).ToList());
+            string number = line.Number;
+            // A resistance starts with a sign too, but only what is added to the base has a colour.
+            if (line.Words.EndsWith("Bonus", StringComparison.Ordinal) || line.Words.EndsWith("Debuffs", StringComparison.Ordinal))
+            {
+                string[] parts = number.Split('/');
+                yield return (parts[0], number[0] == '+' ? new SKColor(0, 255, 0) : new SKColor(255, 0, 0));
+                if (parts.Length > 1) { yield return ("/", Words); yield return (parts[1], SKColors.White); }
+            }
+            else yield return (number, SKColors.White);
+            yield return (line.Words, Words);
+        }
+
+        float Size(int i) => i == 0 ? 13 : 11;
+        float widest = 0;
+        for (int i = 0; i < lines.Count; i++)
+        {
+            paint.TextSize = Size(i);
+            widest = MathF.Max(widest, Runs(lines[i]).Sum(r => paint.MeasureText(r.Text)));
+        }
+        int width = (int)MathF.Ceiling(widest + 2 * left), height = (int)(32 + pitch * (lines.Count - 1));
+
+        var bmp = new SKBitmap(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul));
+        using var canvas = new SKCanvas(bmp);
+        canvas.Clear(SKColors.Transparent);
+        var frame = new SKRect(0.5f, 0.5f, width - 0.5f, height - 0.5f);
+        paint.Color = new SKColor(12, 12, 12, 245);
+        canvas.DrawRoundRect(frame, 6, 6, paint);
+        (paint.Style, paint.Color) = (SKPaintStyle.Stroke, new SKColor(204, 205, 210));
+        canvas.DrawRoundRect(frame, 6, 6, paint);
+        paint.Style = SKPaintStyle.Fill;
+
+        for (int i = 0; i < lines.Count; i++)
+        {
+            if (i > 0 && i % 2 == 0)
+            {
+                paint.Color = SKColors.White.WithAlpha(10);
+                float top = 25.5f + pitch * (i - 1);
+                canvas.DrawRoundRect(new SKRect(5, top, width - 5, top + pitch), 3, 3, paint);
+            }
+            paint.TextSize = Size(i);
+            float x = left, baseline = i == 0 ? 20 : MathF.Floor(37 + pitch * (i - 1));
+            foreach (var (text, color) in Runs(lines[i]))
+            {
+                paint.Color = color;
+                using (var path = paint.GetTextPath(text, x, baseline)) canvas.DrawPath(path, paint);
+                x += paint.MeasureText(text);
+            }
+        }
+        return bmp;
     }
 
     /// <summary>
