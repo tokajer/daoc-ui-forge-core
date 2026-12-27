@@ -341,6 +341,82 @@ public class UndoStackTests
     }
 
     [Fact]
+    public void After_saving_undo_leaves_something_to_save()
+    {
+        var (pkg, undo) = Watched();
+        string dir = Directory.CreateTempSubdirectory().FullName;
+        void Edit(string file, int height)
+        {
+            XmlEdit.SetSub(pkg.Docs[file].Descendants("Name").First().Parent!, height, "Height");
+            pkg.DirtyFiles.Add(file);
+            undo.Close("Edit");
+        }
+        void Save()
+        {
+            var files = PackageWriter.PendingFiles(pkg);
+            PackageWriter.SaveChanged(pkg, dir);
+            undo.Saved(files);
+        }
+        // The marks have to say the same as the files do.
+        void Check(params string[] differ)
+        {
+            Assert.Equal(differ, PackageWriter.PendingFiles(pkg));
+            foreach (string file in new[] { "assets.xml", "windows.xml" })
+                Assert.Equal(!differ.Contains(file), File.ReadAllText(Path.Combine(dir, file)) == Text(pkg, file));
+            Assert.Equal(differ.Contains("windows.xml"), pkg.Windows.Single().Dirty);
+        }
+
+        try
+        {
+            Edit("windows.xml", 1);
+            Edit("assets.xml", 2);
+            Save();
+            Check();
+
+            undo.Undo();
+            Check("assets.xml");
+            undo.Undo();
+            Check("assets.xml", "windows.xml");
+            undo.Redo();
+            Check("assets.xml");
+            undo.Redo();
+            Check();
+
+            // Saved halfway back, the steps ahead are the ones that differ.
+            undo.Undo();
+            Save();
+            Check();
+            undo.Redo();
+            Check("assets.xml");
+            undo.Undo();
+            Check();
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+    }
+
+    [Fact]
+    public void A_replaced_texture_is_unsaved_again_after_an_undo()
+    {
+        var (pkg, undo) = Watched();
+        pkg.Files["art/tex.tga"] = new byte[] { 9 };
+        undo.Begin("Replace");
+        undo.Capture("art/tex.tga");
+        pkg.Files["art/tex.tga"] = new byte[] { 7 };
+        pkg.AddedFiles.Add("art/tex.tga");
+        undo.Close("Replace");
+
+        PackageWriter.ClearDirty(pkg, new[] { "art/tex.tga" });
+        undo.Saved(new[] { "art/tex.tga" });
+        undo.Undo();
+        Assert.Equal(new[] { "art/tex.tga" }, PackageWriter.PendingFiles(pkg));
+        undo.Redo();
+        Assert.Empty(PackageWriter.PendingFiles(pkg));
+    }
+
+    [Fact]
     public void A_created_window_is_undone_file_and_include_together()
     {
         var (pkg, undo) = Watched();

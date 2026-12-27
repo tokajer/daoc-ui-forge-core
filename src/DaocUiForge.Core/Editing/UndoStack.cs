@@ -148,6 +148,40 @@ public sealed class UndoStack
         Take(_open ??= NewStep(Unnamed), key);
     }
 
+    /// <summary>
+    /// These files were written as they stand now. The marks a step kept are older than that:
+    /// a file differs from the disk again once a step that touched it is taken back.
+    /// </summary>
+    public void Saved(IReadOnlyCollection<string> files)
+    {
+        if (_pkg is null) return;
+        Close();
+        _run = null;
+
+        static void Mark(HashSet<string> marks, string name, bool on)
+        {
+            if (on) marks.Add(name);
+            else marks.Remove(name);
+        }
+
+        var windows = _pkg.Windows.ToLookup(w => w.File, w => w.Id);
+        foreach (var steps in new[] { _undo, _redo })
+        {
+            var differ = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = steps.Count - 1; i >= 0; i--)
+            {
+                differ.UnionWith(steps[i].Keys);
+                foreach (string file in files)
+                {
+                    bool document = _pkg.Docs.ContainsKey(file), on = differ.Contains(file);
+                    Mark(steps[i].DirtyFiles, file, on && document);
+                    Mark(steps[i].AddedFiles, file, on && !document);
+                    foreach (string id in windows[file]) Mark(steps[i].DirtyWindows, id, on);
+                }
+            }
+        }
+    }
+
     /// <summary>An action that never named itself is still an action.</summary>
     private static string Unnamed => T("Change");
 
