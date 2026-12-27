@@ -18,7 +18,7 @@
  "Save": "Speichern",
  "Selection colour": "Auswahlfarbe",
  "Settings": "Einstellungen",
- "Shown when “Game backdrop” is ticked. Without one the backdrop is the painted stand-in: sky, grass, ground and no more.": "Wird gezeigt, wenn „Spielhintergrund“ angehakt ist. Ohne Bild bleibt der gemalte Ersatz: Himmel, Gras, Boden und nicht mehr.",
+ "Your own picture for “Game backdrop” and the game view. Scenes from the three realms are there without it.": "Dein eigenes Bild für „Spielhintergrund“ und die Spielansicht. Szenen aus den drei Reichen gibt es auch ohne.",
  "Stage colour": "Bühnenfarbe",
  "Tag line": "Kennzeile",
  "The installation itself, the folder holding atlantis/. A package may point at the game's own textures — atlantis/emoticons.tga is a correct reference — and without this they can only be hatched. The folder is read, never written, and never becomes part of your package.": "Die Installation selbst, der Ordner mit atlantis/. Ein Paket darf auf die Texturen des Spiels zeigen — atlantis/emoticons.tga ist ein korrekter Verweis — und ohne diese Angabe bleiben sie schraffiert. Der Ordner wird nur gelesen, nie geschrieben, und wird nie Teil deines Pakets.",

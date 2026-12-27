@@ -79,11 +79,16 @@ public sealed class AppSettings
     public string? StageColor { get; set; }
 
     /// <summary>
-    /// An image behind the window — DAoCEd's <c>BackgroundImage</c>. Without
-    /// one the "game backdrop" is the painted stand-in the original uses, which
-    /// says roughly "sky, grass, ground" and no more.
+    /// The player's own image behind the window — DAoCEd's
+    /// <c>BackgroundImage</c>.
     /// </summary>
     public string? BackdropImage { get; set; }
+
+    /// <summary>
+    /// The scene behind the windows, by its name in the editor. Null is the
+    /// player's own picture when there is one, the first scene otherwise.
+    /// </summary>
+    public string? Backdrop { get; set; }
 
     /// <summary>The marker around the selected element (<c>ColorSelect</c>).</summary>
     public string SelectionColor { get; set; } = DefaultSelectionColor;
