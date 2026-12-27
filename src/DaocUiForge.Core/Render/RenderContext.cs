@@ -68,6 +68,9 @@ public sealed class RenderContext : IDisposable
     /// </summary>
     internal string WindowId { get; set; } = "";
 
+    /// <summary>The chat tab being drawn, empty for a window without any.</summary>
+    internal string ChatTab { get; set; } = "";
+
     /// <summary>Is the window being drawn extended by <see cref="Render.FourthQuickbar"/>?</summary>
     internal bool Extended { get; set; }
 

@@ -1,4 +1,3 @@
-using System.Xml.Linq;
 using DaocUiForge.Core.Ingest;
 using DaocUiForge.Core.Model;
 using SkiaSharp;
@@ -18,15 +17,7 @@ public static class Inventory
     private const int Top = 28;
 
     /// <summary>Stands for the page wherever a window of the package would. Not part of any package.</summary>
-    public static WindowDef Window { get; } = Create();
-
-    private static WindowDef Create()
-    {
-        const string id = "stats_inventory_window";
-        var doc = XDocument.Parse(
-            $"<WindowTemplate><Name>{id}</Name><Width>192</Width><Height>420</Height></WindowTemplate>");
-        return new WindowDef { Id = id, Name = id, File = "", Doc = doc, Node = doc.Root! };
-    }
+    public static WindowDef Window { get; } = ClientBars.Create("stats_inventory_window", 192, 420);
 
     /// <summary>Does the package or the game folder have the picture?</summary>
     public static bool Available(Package pkg) =>

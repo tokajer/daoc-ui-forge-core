@@ -79,7 +79,7 @@ public class ScreenLayoutTests
         var pkg = Pkg(("chat", 350, 200, ""), ("stats_index", 192, 28, ""), ("mini_group", 100, 100, ""));
         var places = ScreenLayout.Default(pkg, 1920, 1080);
 
-        Assert.Equal(new[] { "chat", "chat", "stats_index" }, places.Where(p => p.Open).Select(p => p.WindowId));
+        Assert.Equal(new[] { "chat", "chat", "stats_index", "quickbar", "quickbar2", "quickbar3", "spelleffect" }, places.Where(p => p.Open).Select(p => p.WindowId));
         Assert.Equal(1920 - 192, places.Single(p => p.WindowId == "stats_index").X);
         Assert.False(places.Single(p => p.WindowId == "mini_group").Open);
     }

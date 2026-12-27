@@ -136,6 +136,15 @@ public sealed class AppSettings
     /// <summary>Width of the properties pane on the right.</summary>
     public int InspectorPaneWidth { get; set; } = 280;
 
+    /// <summary>Is the properties pane open, or folded to a strip at the edge?</summary>
+    public bool ShowInspector { get; set; } = true;
+
+    /// <summary>Does the game view show the properties of what is clicked?</summary>
+    public bool ShowGameInspector { get; set; } = true;
+
+    /// <summary>Does a drag in the preview move the element under the mouse, or the whole window?</summary>
+    public bool MoveElements { get; set; }
+
     public const int MinInspectorPaneWidth = 200;
 
     public const int MaxInspectorPaneWidth = 700;

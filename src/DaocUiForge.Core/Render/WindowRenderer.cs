@@ -127,6 +127,10 @@ public static class WindowRenderer
             .Where(s => s.Length > 0)
             .ToList();
         if (tabNames is { Count: > 0 }) nativeTabs = tabNames.ToList();
+        int active = ctx.Options.ActiveTab is { } want
+            ? Math.Max(0, nativeTabs.FindIndex(n => n.Equals(want, StringComparison.OrdinalIgnoreCase)))
+            : 0;
+        ctx.ChatTab = nativeTabs.ElementAtOrDefault(active) ?? "";
         ctx.NativeTabBandHeight = ctx.Options.ShowNativeTabs && nativeTabs.Count > 0
             ? NativeTabBarHeight : 0;
 
@@ -227,9 +231,6 @@ public static class WindowRenderer
                content for stays the placeholder's dashed boxes. */
             var tabButton = Ingest.PackageLoader.FindTemplate(ctx.Package, "tab_button", "HorizontalResizeButtonTemplate");
             if (tabButton?.Name.LocalName != "HorizontalResizeButtonTemplate") tabButton = null;
-            int active = ctx.Options.ActiveTab is { } want
-                ? Math.Max(0, nativeTabs.FindIndex(n => n.Equals(want, StringComparison.OrdinalIgnoreCase)))
-                : 0;
             if (ctx.NativeTabBandHeight > 0 && tabButton is null)
                 Placeholders.NativeTabBar(canvas, new SKRect(padL, padT,
                     padL + (float)declW, padT + NativeTabBarHeight), nativeTabs, active);

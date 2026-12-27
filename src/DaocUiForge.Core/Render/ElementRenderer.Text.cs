@@ -692,10 +692,12 @@ public static partial class ElementRenderer
     /// </summary>
     private static void DrawChat(SKCanvas c, ElState s, XElement? tpl)
     {
-        // <BufferName> picks the text buffer (chat, system, …)
+        // In game the settings of a tab decide what it shows; here a tab with a known
+        // name has lines of its own. Otherwise <BufferName> picks them (chat, system, …)
         string bufN = Xml.Tx(s.Def, "BufferName");
         if (bufN.Length == 0) bufN = "chat";
-        if (!s.Ctx.Reference.Buffers.TryGetValue(bufN, out var lines))
+        if (!s.Ctx.Reference.Buffers.TryGetValue(s.Ctx.ChatTab, out var lines)
+            && !s.Ctx.Reference.Buffers.TryGetValue(bufN, out lines))
             s.Ctx.Reference.Buffers.TryGetValue("chat", out lines);
         if (lines is null || lines.Count == 0) return;
 

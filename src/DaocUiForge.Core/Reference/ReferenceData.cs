@@ -29,7 +29,7 @@ public sealed class ReferenceData
     /// <summary>Event name → description (HTML, with &lt;br&gt;).</summary>
     public IReadOnlyDictionary<string, string> Events { get; }
 
-    /// <summary>Chat buffers by BufferName: "chat", "system".</summary>
+    /// <summary>Chat buffers by BufferName ("chat", "system") or by the name of a chat tab.</summary>
     public IReadOnlyDictionary<string, IReadOnlyList<string>> Buffers { get; }
 
     /// <summary>
@@ -47,6 +47,15 @@ public sealed class ReferenceData
     /// </summary>
     public IReadOnlyDictionary<string, string> Icons { get; }
 
+    /// <summary>The spell effects on the character. The last one is a debuff.</summary>
+    public IReadOnlyList<SpellEffect> Effects { get; }
+
+    /// <summary>What the effects add to the value of an adapter, or take from it.</summary>
+    public int BuffOf(string adapter) => Effects.Where(e => e.Adapter == adapter).Sum(e => e.Amount);
+
+    /// <summary>The icons on each quickbar, empty for an empty slot.</summary>
+    public IReadOnlyList<IReadOnlyList<string>> Quickbars { get; }
+
     private ReferenceData(
         IReadOnlyDictionary<string, string> current,
         IReadOnlyDictionary<string, string> max,
@@ -56,11 +65,14 @@ public sealed class ReferenceData
         IReadOnlyDictionary<string, IReadOnlyList<string>> buffers,
         IReadOnlyDictionary<string, int[]> columns,
         IReadOnlyDictionary<string, (string, int)[]> headers,
-        IReadOnlyDictionary<string, string> icons)
+        IReadOnlyDictionary<string, string> icons,
+        IReadOnlyList<SpellEffect> effects,
+        IReadOnlyList<IReadOnlyList<string>> quickbars)
     {
         Current = current; Max = max; Texts = texts;
         Colors = colors; Events = events; Buffers = buffers;
         Columns = columns; Headers = headers; Icons = icons;
+        Effects = effects; Quickbars = quickbars;
     }
 
     /// <summary>
@@ -73,28 +85,36 @@ public sealed class ReferenceData
     /// <param name="current">Adapter → value, for the bars.</param>
     /// <param name="max">Adapter → maximum. Left alone where nothing is given.</param>
     /// <param name="texts">Adapter → sample text.</param>
+    /// <param name="colors">Colour adapter → hex without #.</param>
+    /// <param name="effects">Takes the place of <see cref="Effects"/>.</param>
+    /// <param name="buffers">Chat buffer → lines.</param>
     public ReferenceData With(
         IReadOnlyDictionary<string, string>? current = null,
         IReadOnlyDictionary<string, string>? max = null,
-        IReadOnlyDictionary<string, string>? texts = null)
+        IReadOnlyDictionary<string, string>? texts = null,
+        IReadOnlyDictionary<string, string>? colors = null,
+        IReadOnlyList<SpellEffect>? effects = null,
+        IReadOnlyDictionary<string, IReadOnlyList<string>>? buffers = null)
     {
-        if ((current?.Count ?? 0) == 0 && (max?.Count ?? 0) == 0 && (texts?.Count ?? 0) == 0)
+        if ((current?.Count ?? 0) == 0 && (max?.Count ?? 0) == 0 && (texts?.Count ?? 0) == 0
+            && (colors?.Count ?? 0) == 0 && effects is null && buffers is null)
             return this;
 
         return new ReferenceData(
             Merge(Current, current), Merge(Max, max), Merge(Texts, texts),
-            Colors, Events, Buffers, Columns, Headers, Icons);
+            Merge(Colors, colors), Events, Merge(Buffers, buffers, StringComparer.OrdinalIgnoreCase),
+            Columns, Headers, Icons, effects ?? Effects, Quickbars);
     }
 
-    private static IReadOnlyDictionary<string, string> Merge(
-        IReadOnlyDictionary<string, string> baseline, IReadOnlyDictionary<string, string>? over)
+    private static IReadOnlyDictionary<string, T> Merge<T>(IReadOnlyDictionary<string, T> baseline,
+        IReadOnlyDictionary<string, T>? over, StringComparer? comparer = null)
     {
         if (over is null || over.Count == 0) return baseline;
 
         // Ordinal, because that is how the tables are read: RefValue asks for
         // the exact spelling first and the lower-cased one after, and a
         // case-insensitive copy here would answer a question nobody asked.
-        var merged = new Dictionary<string, string>(baseline, StringComparer.Ordinal);
+        var merged = new Dictionary<string, T>(baseline, comparer ?? StringComparer.Ordinal);
         foreach (var (k, v) in over) merged[k] = v;
         return merged;
     }
@@ -149,7 +169,9 @@ public sealed class ReferenceData
             demo.columns,
             demo.headers.ToDictionary(kv => kv.Key,
                 kv => kv.Value.Select(h => (h[0].GetString()!, h[1].GetInt32())).ToArray()),
-            demo.icons);
+            demo.icons,
+            demo.effects.Select(e => new SpellEffect(e.icon, e.seconds, e.name, e.Facts(), e.text, e.adapter, e.amount)).ToArray(),
+            demo.quickbars);
     }
 
     /// <summary>
@@ -161,5 +183,19 @@ public sealed class ReferenceData
     /// </summary>
     private sealed record Demo(Dictionary<string, string> s, Dictionary<string, string> t, Dictionary<string, string> colors,
         Dictionary<string, int[]> columns, Dictionary<string, JsonElement[][]> headers,
-        Dictionary<string, string> icons);
+        Dictionary<string, string> icons, DemoEffect[] effects, string[][] quickbars);
+
+    private sealed record DemoEffect(string icon, string name, int level, string duration, string target, int range,
+        string cast, string text, string? cost = null, int seconds = 0, string adapter = "", int amount = 0)
+    {
+        public string[] Facts() => new[] { $"Level: {level}", $"Duration: {duration}", cost, $"Target: {target}", $"Range: {range}", $"Casting time: {cast}" }
+            .OfType<string>().ToArray();
+    }
 }
+
+/// <summary>A spell on the character, with what its tooltip says.</summary>
+/// <param name="Seconds">What is left of it, 0 for one that stays.</param>
+/// <param name="Facts">Lines of the shape "name: value".</param>
+/// <param name="Adapter">The value it changes by <paramref name="Amount"/>, or empty.</param>
+public sealed record SpellEffect(string Icon, int Seconds, string Name, IReadOnlyList<string> Facts, string Text,
+    string Adapter = "", int Amount = 0);

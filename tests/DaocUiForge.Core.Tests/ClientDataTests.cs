@@ -119,6 +119,15 @@ public class ClientDataTests
     }
 
     [Fact]
+    public void AnAttributeTooltip_NamesWhatSpellsAddOrTake()
+    {
+        Assert.Equal(new[] { ("179", " Constitution Total"), ("129", " Base"), ("+50", " Buffs/Debuffs") },
+            ClientData.TooltipLines("3", _ => "179", _ => 50));
+        Assert.Equal(new[] { ("100", " Strength Total"), ("120", " Base"), ("--20", " Buffs/Debuffs") },
+            ClientData.TooltipLines("1", _ => "100", _ => -20));
+    }
+
+    [Fact]
     public void AnUnknownTooltip_IsEmpty()
     {
         Assert.Empty(ClientData.TooltipLines("99999", _ => ""));

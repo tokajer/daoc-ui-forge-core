@@ -1,1 +1,42 @@
-{"chat":["~ED8844Kesse: \"better get inside Zonex\"","~ED8844Zonex: \"hehe im in\"","~ED8844Kesse: \"itll be a while before they come over\"","~D1D1D1Zonex: \"now we wait\"","~ED8844Kesse: \"they gotta think were like down to one or two \"","~ED8844Zonex: \"ya so hurry n rush albs so i can get a few rps"],"system":["~8A020CYou are bleeding!","~8A020CYou are hit for 4 damage.","~6E67C6You cast a Song of Rest Spell!","~8A020CYou are poisoned!","~8A020CYou are hit for 32 damage.","~6E67C6Lament casts a spell!","~93928EYou are healed by Trogdor for 206 hit points."]}
+{
+ "chat": [
+  "~9CFF85[Guild] Kesse: \"relic raid in ten minutes\"",
+  "~9CFF85[Guild] Zonex: \"on my way\"",
+  "~FF6000[Party] Lament: \"speed is up, go go\"",
+  "~FF6000[Party] Trogdor: \"pull the next one\"",
+  "~00FEFAKesse sends, \"do you still have a spot?\"",
+  "~19B419[Chat] Zonex: \"inc at the mile gate\"",
+  "~FFFFFFLament says, \"ready when you are\""
+ ],
+ "group": [
+  "~FF6000[Party] Lament: \"speed is up, go go\"",
+  "~FF6000[Party] Trogdor: \"pull the next one\"",
+  "~FF6000[Party] Lament: \"endu is on\"",
+  "~FF6000[Party] Trogdor: \"nice, one down\""
+ ],
+ "guild": [
+  "~9CFF85[Guild] Kesse: \"relic raid in ten minutes\"",
+  "~9CFF85[Guild] Zonex: \"on my way\"",
+  "~9CFF85[Guild] Kesse: \"meet at the portal keep\""
+ ],
+ "combat": [
+  "~6363FBYour speed greatly increases!",
+  "~6363FBYou feel invigorated!",
+  "~FF6000You enter combat mode and target [Siabra raider]",
+  "~F50000Siabra raider hits you for 41 damage!",
+  "~6363FBYour strength is suppressed!",
+  "~FF6000You attack Siabra raider with your sword and hit for 87 damage!",
+  "~FF6000You critical hit Siabra raider for an additional 31 damage! (10%)",
+  "~F50000Siabra raider hits you for 38 damage!",
+  "~FF6000You miss! (14%)"
+ ],
+ "system": [
+  "~8A020CYou are bleeding!",
+  "~8A020CYou are hit for 4 damage.",
+  "~6E67C6You cast a Song of Rest Spell!",
+  "~8A020CYou are poisoned!",
+  "~8A020CYou are hit for 32 damage.",
+  "~6E67C6Lament casts a spell!",
+  "~93928EYou are healed by Trogdor for 206 hit points."
+ ]
+}

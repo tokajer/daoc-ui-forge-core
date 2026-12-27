@@ -133,12 +133,21 @@ public static class ClientData
     /// The lines of a tooltip, each split into its number and its words. Empty
     /// when the client shows none.
     /// </summary>
-    public static IReadOnlyList<(string Number, string Words)> TooltipLines(string id, Func<string, string> valueOf)
+    /// <param name="buffOf">What spells add to a value. The client names that in a line of its own.</param>
+    public static IReadOnlyList<(string Number, string Words)> TooltipLines(string id, Func<string, string> valueOf,
+        Func<string, int>? buffOf = null)
     {
         if (int.TryParse(id, out int n) && n >= 1 && n <= Values.Length)
         {
             var (name, adapter) = Values[n - 1];
             string value = valueOf(adapter);
+            if (n <= 8 && buffOf?.Invoke(adapter) is { } buff and not 0 && int.TryParse(value, out int total))
+                return new[]
+                {
+                    (value, $" {name} Total"), ($"{total - buff}", " Base"),
+                    // Two signs in front of what is taken away: the client writes it like that.
+                    (buff > 0 ? $"+{buff}" : $"-{buff}", " Buffs/Debuffs"),
+                };
             return n <= 8
                 ? new[] { (value, $" {name} Total"), (value, " Base") }
                 : new[] { ($"{value} / 0%", $" {name} Total"), (value, " Base") };

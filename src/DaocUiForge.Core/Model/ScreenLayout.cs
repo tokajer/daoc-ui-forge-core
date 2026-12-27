@@ -78,6 +78,8 @@ public static class ScreenLayout
         foreach (var w in pkg.Windows) windows.TryAdd(WindowEvents.Normalize(w.Id), w);
         if (Inventory.Available(pkg)) windows.TryAdd("statsinventory", Inventory.Window);
 
+        foreach (var w in ClientBars.Quickbars) windows.TryAdd(w.Id, w);
+
         var places = new List<Place>();
         void Add(string key, int x, int y, bool open, (int W, int H)? size)
         {
@@ -101,6 +103,13 @@ public static class ScreenLayout
                 int below = windows.TryGetValue("statsindex", out var index) ? Declared(index).H : 0;
                 for (int i = 0; i < StatsPages.Length; i++)
                     Add(StatsPages[i], sx, sy + below, open && Int(v, 3) == i, null);
+                continue;
+            }
+
+            // At 15,5 the client shows the effects there, and nowhere else was measured.
+            if (key == "spelleffect")
+            {
+                places.Add(new Place(ClientBars.Effects.Id, 373, 0, true, null, Array.Empty<string>()));
                 continue;
             }
 
