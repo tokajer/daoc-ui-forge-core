@@ -22,6 +22,9 @@
     <EmbeddedResource Include="Reference\colors.json" />
     <EmbeddedResource Include="Reference\events.json" />
     <EmbeddedResource Include="Reference\buffers.json" />
+    <EmbeddedResource Include="Reference\layout.ini" />
+    <EmbeddedResource Include="Reference\client.json" />
+    <EmbeddedResource Include="Reference\demo.json" />
 
     <!-- The interface in a second language. English is the key, so there is no
          en/ folder to keep in step (see Localization/Strings.cs). One file per

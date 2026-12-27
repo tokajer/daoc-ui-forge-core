@@ -44,7 +44,7 @@ public static class FontPreview
 
         TextDrawer.Draw(canvas, ctx.Fonts, fontName, shown,
             new SKRect(Pad, Pad, w - Pad, h - Pad),
-            new SKColor(0xd8, 0xc9, 0xa4));
+            new SKColor(0xe5, 0xe5, 0xe5));
 
         return bmp;
     }

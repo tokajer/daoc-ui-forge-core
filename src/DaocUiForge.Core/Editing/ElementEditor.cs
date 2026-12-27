@@ -102,6 +102,18 @@ public static class ElementEditor
         return n;
     }
 
+    /// <summary>
+    /// <see cref="Paste"/> behind the selected element, or at the end of the
+    /// window (and so on top) when there is none.
+    /// </summary>
+    public static XElement PasteInto(XElement window, XElement? target, XElement clipboard)
+    {
+        target ??= ElementsOf(window).LastOrDefault();
+        return target is not null
+            ? Paste(target, clipboard)
+            : XmlEdit.Append(window, new XElement(clipboard));
+    }
+
     /// <summary>A copy right next to the original. Returns the new node.</summary>
     public static XElement Duplicate(XElement def, double offset = 10)
     {

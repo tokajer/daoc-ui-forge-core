@@ -23,9 +23,6 @@ internal enum VAlign { Top, Center }
 /// </summary>
 internal static class TextDrawer
 {
-    /// <summary>Label shadow: 1 px offset, black at about 85 % opacity.</summary>
-    public const byte DefaultShadowAlpha = 217;
-
     /// <returns>
     /// Width of the widest line. Callers need it for elements without
     /// &lt;Width&gt;: in the original the text content determined the width of
@@ -34,8 +31,7 @@ internal static class TextDrawer
     public static float Draw(SKCanvas canvas, FontProvider fonts, string? fontName,
         string text, SKRect box, SKColor color,
         HAlign hAlign = HAlign.Start, VAlign vAlign = VAlign.Center,
-        float padLeft = 0, float padRight = 0, byte shadowAlpha = DefaultShadowAlpha,
-        float lineHeight = 0)
+        float padLeft = 0, float padRight = 0)
     {
         if (string.IsNullOrEmpty(text)) return 0;
 
@@ -43,20 +39,17 @@ internal static class TextDrawer
         {
             Typeface = fonts.Typeface(fontName),
             TextSize = fonts.SizePx(fontName),
-            Color = color,
+            Color = Faded(fonts, color),
             IsAntialias = true,
-            SubpixelText = true,
         };
 
-        // A different line height: the chat sets line-height:1.25 instead of
-        // the font's own line height.
-        float line = lineHeight > 0 ? lineHeight : fonts.LinePx(fontName);
+        float line = ClientLineHeight(fonts, fontName);
         float ascent = MathF.Ceiling(-paint.FontMetrics.Ascent);
 
         // white-space:pre — line breaks count, but nothing is wrapped.
         var lines = text.Split('\n');
         float blockTop = vAlign == VAlign.Center
-            ? box.Top + (box.Height - lines.Length * line) / 2f
+            ? MathF.Floor(box.Top + (box.Height - lines.Length * line) / 2f)
             : box.Top;
 
         float widest = 0;
@@ -65,24 +58,17 @@ internal static class TextDrawer
             string s = lines[i];
             if (s.Length == 0) continue;
 
-            float width = paint.MeasureText(s);
+            float width = ClientWidth(paint, s);
             if (width > widest) widest = width;
             float x = hAlign switch
             {
-                HAlign.Center => box.Left + (box.Width - width) / 2f,
+                HAlign.Center => MathF.Floor(box.Left + (box.Width - InkWidth(paint, s)) / 2f),
                 HAlign.End => box.Right - width - padRight,
                 _ => box.Left + padLeft,
             };
             float baseline = blockTop + i * line + ascent;
 
-            if (shadowAlpha > 0)
-            {
-                var keep = paint.Color;
-                paint.Color = new SKColor(0, 0, 0, shadowAlpha);
-                canvas.DrawText(s, x + 1, baseline + 1, paint);
-                paint.Color = keep;
-            }
-            canvas.DrawText(s, x, baseline, paint);
+            DrawGlyphs(canvas, paint, s, x, baseline);
         }
         return widest;
     }
@@ -98,13 +84,94 @@ internal static class TextDrawer
     }
 
     /// <summary>
-    /// Width of a line when every glyph advance is rounded up to whole pixels,
-    /// which is how the client spaces the chat log and its tabs.
+    /// Width of a line when every glyph advance goes up to the next whole pixel,
+    /// which is how the client spaces all of its text. Measured in game on the
+    /// chat log, the button captions and the labels.
     /// </summary>
     public static float ClientWidth(FontProvider fonts, string? fontName, string text)
     {
         using var paint = new SKPaint { Typeface = fonts.Typeface(fontName), TextSize = fonts.SizePx(fontName) };
-        return text.Sum(ch => MathF.Ceiling(paint.MeasureText(ch.ToString())));
+        return ClientWidth(paint, text);
+    }
+
+    /// <summary>
+    /// The client leaves out the letters that do not fit into the width of a label, rather
+    /// than cutting one in half ("Tokahelfe" in custom1_window).
+    /// </summary>
+    public static string Fit(FontProvider fonts, string? fontName, string text, float width)
+    {
+        using var paint = new SKPaint { Typeface = fonts.Typeface(fontName), TextSize = fonts.SizePx(fontName) };
+        return string.Join('\n', text.Split('\n').Select(line =>
+        {
+            while (line.Length > 1 && InkWidth(paint, line) > width) line = line[..^1];
+            return line;
+        }));
+    }
+
+    private static SKColor Faded(FontProvider fonts, SKColor color) =>
+        color.WithAlpha((byte)MathF.Round(color.Alpha * fonts.Alpha));
+
+    private static float ClientWidth(SKPaint paint, string text) =>
+        text.Sum(ch => Advance(paint, ch.ToString()));
+
+    /// <summary>
+    /// The next whole pixel, also from a whole one: a digit of exactly 6.0 px
+    /// takes 7 in game.
+    /// </summary>
+    private static float Advance(SKPaint paint, string glyph) =>
+        MathF.Floor(paint.MeasureText(glyph) + 0.001f) + 1;
+
+    /// <summary>
+    /// Width the client centres by: the last glyph counts only up to its ink,
+    /// rounded up. Fits all 54 centred texts measured in game.
+    /// </summary>
+    private static float InkWidth(SKPaint paint, string text)
+    {
+        string last = text[^1..];
+        using var path = paint.GetTextPath(last, 0, 0);
+        float width = ClientWidth(paint, text);
+        return path.IsEmpty ? width : width - Advance(paint, last) + MathF.Ceiling(path.TightBounds.Right);
+    }
+
+    /// <summary>One line, every glyph on a whole pixel. Returns the x behind it.</summary>
+    private static float DrawGlyphs(SKCanvas canvas, SKPaint paint, string text, float x, float baseline)
+    {
+        foreach (char ch in text)
+        {
+            string glyph = ch.ToString();
+            // As a path: Skia's own glyph rendering thickens light text, the
+            // client's does not.
+            using (var path = paint.GetTextPath(glyph, x, baseline))
+                canvas.DrawPath(path, paint);
+            x += Advance(paint, glyph);
+        }
+        return x;
+    }
+
+    /// <summary>
+    /// Break text at spaces so that no line is wider than <paramref name="width"/>,
+    /// as the client does inside a text area.
+    /// </summary>
+    public static string Wrap(FontProvider fonts, string? fontName, string text, float width)
+    {
+        using var paint = new SKPaint { Typeface = fonts.Typeface(fontName), TextSize = fonts.SizePx(fontName) };
+        var lines = new List<string>();
+        foreach (string source in text.Split('\n'))
+        {
+            string line = "";
+            foreach (string word in source.Split(' '))
+            {
+                string longer = line.Length == 0 ? word : line + " " + word;
+                if (line.Length > 0 && ClientWidth(paint, longer) > width)
+                {
+                    lines.Add(line);
+                    line = word;
+                }
+                else line = longer;
+            }
+            lines.Add(line);
+        }
+        return string.Join('\n', lines);
     }
 
     /// <summary>One line with whole-pixel glyph advances, see <see cref="ClientWidth"/>.</summary>
@@ -115,16 +182,11 @@ internal static class TextDrawer
         {
             Typeface = fonts.Typeface(fontName),
             TextSize = fonts.SizePx(fontName),
-            Color = color,
+            Color = Faded(fonts, color),
             IsAntialias = true,
         };
         float baseline = top + MathF.Ceiling(-paint.FontMetrics.Ascent);
-        foreach (char ch in text)
-        {
-            string glyph = ch.ToString();
-            canvas.DrawText(glyph, x, baseline, paint);
-            x += MathF.Ceiling(paint.MeasureText(glyph));
-        }
+        DrawGlyphs(canvas, paint, text, x, baseline);
     }
 
     /// <summary>A run of text with its own colour inside one line.</summary>
@@ -139,8 +201,7 @@ internal static class TextDrawer
     /// without the text flow changing.
     /// </summary>
     public static void DrawRuns(SKCanvas canvas, FontProvider fonts, string? fontName,
-        IReadOnlyList<Run> runs, SKRect box, VAlign vAlign = VAlign.Top,
-        byte shadowAlpha = 0)
+        IReadOnlyList<Run> runs, SKRect box)
     {
         if (runs.Count == 0) return;
 
@@ -149,26 +210,17 @@ internal static class TextDrawer
             Typeface = fonts.Typeface(fontName),
             TextSize = fonts.SizePx(fontName),
             IsAntialias = true,
-            SubpixelText = true,
         };
 
-        float line = fonts.LinePx(fontName);
         float baseline = box.Top + MathF.Ceiling(-paint.FontMetrics.Ascent);
-        if (vAlign == VAlign.Center) baseline += (box.Height - line) / 2f;
 
         float x = box.Left;
         foreach (var run in runs)
         {
             if (run.Text.Length == 0) continue;
-            float w = paint.MeasureText(run.Text);
-
-            if (shadowAlpha > 0)
-            {
-                paint.Color = new SKColor(0, 0, 0, shadowAlpha);
-                canvas.DrawText(run.Text, x + 1, baseline + 1, paint);
-            }
-            paint.Color = run.Color;
-            canvas.DrawText(run.Text, x, baseline, paint);
+            float w = ClientWidth(paint, run.Text);
+            paint.Color = Faded(fonts, run.Color);
+            DrawGlyphs(canvas, paint, run.Text, x, baseline);
 
             if (run.Underline)
             {

@@ -1,4 +1,5 @@
 using DaocUiForge.Core.Model;
+using DaocUiForge.Core.Reference;
 using SkiaSharp;
 using static DaocUiForge.Core.Render.RenderMath;
 
@@ -20,7 +21,13 @@ public static partial class ElementRenderer
 
         if (s.Tag != "InvisibleButtonDef")
         {
-            s.Drew |= NineSlice.DrawArea(c, s.Tex, tpl, s.W, s.H, "Normal");
+            // The colour fields of the chat settings are one white button, tinted.
+            string tint = Xml.Tx(s.Def, "ColorAdapter");
+            using var paint = tint.Length > 0 && RefColor(s.Ctx.Reference.Colors, tint) is { } hex && TryHex(hex, out var col0)
+                ? new SKPaint { ColorFilter = SKColorFilter.CreateBlendMode(col0, SKBlendMode.Modulate) } : null;
+            if (paint is not null) c.SaveLayer(paint);
+            s.Drew |= NineSlice.DrawArea(c, s.Tex, tpl, s.W, s.H, s.ButtonState);
+            if (paint is not null) c.Restore();
         }
         else
         {
@@ -45,18 +52,16 @@ public static partial class ElementRenderer
 
         var fdef = Xml.Sub(tpl, "Font");
         string fn = s.FontName.Length > 0 ? s.FontName : Xml.NameOf(fdef);
-        var col = fdef is not null
-            ? ColorOf(fdef, "ColorNormal", TextDefault)
-            : TextDefault;
+        var col = StateColor(s, fdef, ColorOf(fdef, "ColorNormal", TextDefault));
 
         if (s.Tag == "CheckBoxDef")
         {
-            /* Per the documentation the text offset lives in the TEMPLATE
-               (<TextOffset>), not in the element. <LabelWidth> is a CHARACTER
-               COUNT, not a pixel width — hence the estimate below. */
-            var to = Pt(tpl, "TextOffset")
+            /* The text offset lives in the TEMPLATE, usually inside its <Font>
+               block. <LabelWidth> is a CHARACTER COUNT, not a pixel width,
+               hence the estimate below. */
+            var to = Pt(fdef, "TextOffset") ?? Pt(tpl, "TextOffset")
                 ?? new SKPoint((float)((s.W != 0 ? s.W : 14) + 4), 0);
-            var ta = Xml.Sub(tpl, "TextAlignment");
+            var ta = Xml.Sub(fdef, "TextAlignment") ?? Xml.Sub(tpl, "TextAlignment");
             var hAlign = HAlign.Start;
             var vAlign = VAlign.Center;
             if (ta is not null)
@@ -85,6 +90,15 @@ public static partial class ElementRenderer
                 HAlign.Center, VAlign.Center);
         }
     }
+
+    /// <summary>Text colour while the button is hovered or held, else <paramref name="normal"/>.</summary>
+    private static SKColor StateColor(ElState s, System.Xml.Linq.XElement? font, SKColor normal) =>
+        s.ButtonState switch
+        {
+            "NormalHighlit" or "PressedHighlit" => ColorOf(font, "ColorHighlit", normal),
+            "Pressed" => ColorOf(font, "ColorPressed", normal),
+            _ => normal,
+        };
 
     /// <summary>
     /// Progress and status bars, across and down (original 1444).
@@ -156,7 +170,7 @@ public static partial class ElementRenderer
             // <TemplateName>none</TemplateName> the bar stays deliberately
             // invisible.
             Placeholders.SplitBar(c, s.Box, pct,
-                new SKColor(0x7A, 0x1C, 0x14), new SKColor(0x24, 0x18, 0x12), vertical);
+                new SKColor(0x7A, 0x1C, 0x14), new SKColor(0x1A, 0x1A, 0x1A), vertical);
             s.ShowedSubstitute = true;
         }
     }
@@ -207,16 +221,28 @@ public static partial class ElementRenderer
         if (!drewBody)
         {
             Placeholders.VGradient(c, s.Box,
-                new SKColor(0x3A, 0x33, 0x2A), new SKColor(0x24, 0x1F, 0x19));
-            Placeholders.Border(c, s.Box, new SKColor(0x14, 0x10, 0x0C));
+                new SKColor(0x34, 0x34, 0x34), new SKColor(0x20, 0x20, 0x20));
+            Placeholders.Border(c, s.Box, new SKColor(0x10, 0x10, 0x10));
             s.ShowedSubstitute = true;
         }
         s.Drew |= drewBody;
 
+        if (s.Opt.ShowSampleData && ClientData.ChoicesOf(s.Def, s.Opt.MapRegion) is { } choices)
+        {
+            var font = Xml.Sub(labT, "Font");
+            int picked = s.Opt.Picked.GetValueOrDefault(s.Def, choices.Default);
+            TextDrawer.Draw(c, s.Fonts, Xml.NameOf(font), choices.Items[Math.Min(picked, choices.Items.Count - 1)],
+                s.Box, ColorOf(font, "ColorNormal", TextDefault), HAlign.Center, VAlign.Center);
+        }
+
         if (dwnT is null) return;
         var dsz = Pt(dwnT, "Size");
         double dw = dsz?.X ?? 12, dh = dsz is { } d && d.Y != 0 ? d.Y : s.H;
-        float dx = (float)(s.W - dw), dy = (float)JsRound((s.H - dh) / 2);
+        // The arrow stands BESIDE the field, not inside it (measured in game on
+        // the options window).
+        float dx = (float)s.W, dy = 0;
+        s.ClipContent = false;
+        s.ContentW = (float)(s.W + dw);
         c.Save();
         c.ClipRect(new SKRect(dx, dy, (float)(dx + dw), (float)(dy + dh)));
         c.Translate(dx, dy);
@@ -241,8 +267,10 @@ public static partial class ElementRenderer
         {
             var sz = Pt(ind, "Size");
             double kw = sz?.X ?? 16, kh = sz?.Y ?? 16;
-            // In the preview the knob sits in the middle of the track.
-            float kx = (float)JsRound((s.W != 0 ? s.W : 100) * 0.5);
+            // Measured in game on training_window: 15 px from the left, and the
+            // last of the <Numticks> places ends 16 px from the right.
+            double w = s.W != 0 ? s.W : 100;
+            float kx = SliderAt(s) is { } at ? (float)(15 + Math.Floor(at * (w - 31 - kw))) : (float)JsRound(w * 0.5);
             c.Save();
             c.ClipRect(new SKRect(kx, 0, (float)(kx + kw), (float)kh));
             c.Translate(kx, 0);
@@ -252,11 +280,41 @@ public static partial class ElementRenderer
 
         if (!drew)
         {
-            Placeholders.Fill(c, s.Box, Placeholders.Brass(31));
-            Placeholders.Border(c, s.Box, Placeholders.Brass(77));
+            Placeholders.Fill(c, s.Box, Placeholders.Neutral(31));
+            Placeholders.Border(c, s.Box, Placeholders.Neutral(77));
             s.ShowedSubstitute = true;
         }
         s.Drew |= drew;
+    }
+
+    /// <summary>Where the knob stands between 0 and 1: the adapter's value among the &lt;Numticks&gt; places.</summary>
+    private static double? SliderAt(ElState s)
+    {
+        if (s.Opt.Slid.TryGetValue(s.Def, out double moved)) return moved;
+        string adapter = SampleData.AdapterOf(s.Def);
+        if (adapter.Length == 0) adapter = Xml.Tx(s.Def, "OnClickEvent") switch
+        {
+            "ContextSetWindowAlpha" => "window_alpha_value",
+            "ContextSetFontAlpha" => "font_alpha_value",
+            _ => "",
+        };
+        double ticks = Num(Xml.Tx(s.Def, "Numticks"));
+        if (!s.Opt.ShowSampleData || adapter.Length == 0 || ticks < 2) return null;
+        string? value = RefValue(s.Ctx.Reference.Current, adapter) ?? RefValue(s.Ctx.Reference.Texts, adapter);
+        double v = Num(value is null ? null : SampleData.Expand(value, s.Ctx.Reference), double.NaN);
+        return double.IsNaN(v) ? null : Math.Clamp(v / (ticks - 1), 0, 1);
+    }
+
+    /// <summary>Which of the slider's &lt;Numticks&gt; places a point in the image belongs to, counted from 0.</summary>
+    public static int SliderTick(RenderContext ctx, RenderedElement slider, float x, float y)
+    {
+        bool vertical = slider.Tag == "VerticalSliderDef";
+        var tpl = ctx.FindTemplate(Xml.Tx(slider.Def, "TemplateName"), vertical ? "VerticalSliderTemplate" : "HorizontalSliderTemplate");
+        var knob = Pt(ctx.FindTemplate(Xml.Tx(tpl, "ImageAreaTemplate"), "ImageAreaTemplate"), "Size") ?? new SKPoint(16, 16);
+        double at = vertical
+            ? (y - slider.Bounds.Top - 11 - knob.Y / 2) / (slider.Bounds.Height - 22 - knob.Y)
+            : (x - slider.Bounds.Left - 15 - knob.X / 2) / (slider.Bounds.Width - 31 - knob.X);
+        return (int)Math.Round(Math.Clamp(at, 0, 1) * Math.Max(1, Num(Xml.Tx(slider.Def, "Numticks"), 100) - 1));
     }
 
     /// <summary>Vertical slider (original 1825).</summary>
@@ -266,10 +324,21 @@ public static partial class ElementRenderer
         var bg = s.Find(Xml.Tx(tpl, "BackgroundVResizeTemplate"),
             "VerticalResizeImageTemplate");
         bool drew = bg is not null && NineSlice.DrawTemplate(c, s.Tex, bg, s.W, s.H);
+        var ind = s.Find(Xml.Tx(tpl, "ImageAreaTemplate"), "ImageAreaTemplate");
+        if (Pt(ind, "Size") is { } knob)
+        {
+            float ky = (float)(11 + Math.Floor((SliderAt(s) ?? 0) * (s.H - 22 - knob.Y)));
+            c.Save();
+            c.Translate(0, ky);
+            drew |= NineSlice.DrawArea(c, s.Tex, ind, knob.X, knob.Y);
+            c.Restore();
+            // It declares no width; without one it could not be clicked.
+            s.ContentW = Math.Max(s.ContentW, knob.X);
+        }
         if (!drew)
         {
-            Placeholders.Fill(c, s.Box, Placeholders.Brass(31));
-            Placeholders.Border(c, s.Box, Placeholders.Brass(77));
+            Placeholders.Fill(c, s.Box, Placeholders.Neutral(31));
+            Placeholders.Border(c, s.Box, Placeholders.Neutral(77));
             s.ShowedSubstitute = true;
         }
         s.Drew |= drew;
@@ -289,7 +358,7 @@ public static partial class ElementRenderer
         {
             Placeholders.RadialDisc(c, s.Box,
                 new SKColor(0x2A, 0x3A, 0x2A), new SKColor(0x14, 0x1A, 0x14),
-                Placeholders.Brass(102));
+                Placeholders.Neutral(102));
             s.ShowedSubstitute = true;
         }
         s.Drew |= drew;
@@ -362,6 +431,7 @@ public static partial class ElementRenderer
                 bool on = t.Id == s.Ctx.ActiveTab;
                 float cx = (float)(i * (bw - ox)), cy = 0;
                 var cell = new SKRect(cx, cy, (float)(cx + bw), (float)(cy + bh));
+                s.TabCells.Add((t.Id, cell));
 
                 c.Save();
                 c.ClipRect(cell);
@@ -372,9 +442,9 @@ public static partial class ElementRenderer
                 if (!drewCell)
                 {
                     Placeholders.VGradient(c, local,
-                        on ? new SKColor(0x5C, 0x4D, 0x33) : new SKColor(0x33, 0x2C, 0x23),
-                        on ? new SKColor(0x3D, 0x33, 0x25) : new SKColor(0x24, 0x1F, 0x19));
-                    Placeholders.Border(c, local, new SKColor(0x17, 0x13, 0x0E));
+                        on ? new SKColor(0x4E, 0x4E, 0x4E) : new SKColor(0x2C, 0x2C, 0x2C),
+                        on ? new SKColor(0x34, 0x34, 0x34) : new SKColor(0x20, 0x20, 0x20));
+                    Placeholders.Border(c, local, new SKColor(0x12, 0x12, 0x12));
                 }
                 TextDrawer.Draw(c, s.Fonts, fn, t.Name, local,
                     on ? colOn : colOff, HAlign.Center, VAlign.Center);
@@ -385,11 +455,11 @@ public static partial class ElementRenderer
 
         if (!drew)
         {
-            Placeholders.Fill(c, s.Box, Placeholders.Brass(20));
+            Placeholders.Fill(c, s.Box, Placeholders.Neutral(20));
             s.ShowedSubstitute = true;
             using var p = new SKPaint
             {
-                Color = Placeholders.Brass(89), IsStroke = true, StrokeWidth = 1,
+                Color = Placeholders.Neutral(89), IsStroke = true, StrokeWidth = 1,
             };
             c.DrawLine(0, (float)s.H - 0.5f, (float)s.W, (float)s.H - 0.5f, p);
         }
@@ -428,16 +498,23 @@ public static partial class ElementRenderer
             c.Translate(x, y);
             bool drewCell = NineSlice.DrawArea(c, s.Tex, ico, cw, ch);
             c.Restore();
+            if (s.Opt.ShowSampleData
+                && s.Ctx.Reference.Icons.TryGetValue(Xml.Tx(s.Def, "BaseAdapterName") + (r * cols + col), out string? code))
+            {
+                // Without a code the game shows nothing there either.
+                if (code.Length == 0) { s.ShowedSubstitute = true; continue; }
+                drewCell |= GameIcon.Draw(c, s.Ctx, code, cell);
+            }
             if (!drewCell)
             {
-                Placeholders.ContentAtRuntimeCell(c, cell, 77);
+                if (s.Opt.ShowEditorHints) Placeholders.ContentAtRuntimeCell(c, cell, 77);
                 s.ShowedSubstitute = true;
             }
             drewAny |= drewCell;
         }
 
         if (rows <= 0 || cols <= 0)
-            Placeholders.Dashed(c, s.Box, Placeholders.Brass(77));
+            Placeholders.Dashed(c, s.Box, Placeholders.Neutral(77));
         s.Drew |= drewAny;
     }
 
@@ -447,8 +524,11 @@ public static partial class ElementRenderer
     /// </summary>
     private static void EditBox(SKCanvas c, ElState s)
     {
-        Placeholders.Fill(c, s.Box, new SKColor(8, 10, 14, 153));
-        Placeholders.Border(c, s.Box, Placeholders.Brass(77));
+        if (s.Opt.ShowEditorHints)
+        {
+            Placeholders.Fill(c, s.Box, new SKColor(8, 10, 14, 153));
+            Placeholders.Border(c, s.Box, Placeholders.Neutral(77));
+        }
         s.ShowedSubstitute = true;
     }
 }

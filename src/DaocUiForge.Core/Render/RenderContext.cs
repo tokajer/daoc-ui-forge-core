@@ -31,6 +31,9 @@ public sealed class RenderContext : IDisposable
     public ReferenceData Reference { get; set; }
     public RenderOptions Options { get; }
 
+    /// <summary>The icons put together so far, by code; see <see cref="GameIcon"/>.</summary>
+    internal Dictionary<string, SkiaSharp.SKBitmap?> Icons { get; } = new();
+
     /// <summary>
     /// Actual content extent of the window. Elements carrying
     /// &lt;GrowWidth&gt;/&lt;GrowHeight&gt; grow up to here. Set by
@@ -39,6 +42,11 @@ public sealed class RenderContext : IDisposable
     internal double GrowW { get; set; }
 
     internal double GrowH { get; set; }
+
+    /// <summary>What the player's size adds to the declared one, negative when smaller.</summary>
+    internal double GainW { get; set; }
+
+    internal double GainH { get; set; }
 
     /// <summary>
     /// Height of the native &lt;TabName&gt; placeholder band (see
@@ -59,6 +67,12 @@ public sealed class RenderContext : IDisposable
     /// <c>handleChatWindow()</c> is, so it cannot fire for any other window.
     /// </summary>
     internal string WindowId { get; set; } = "";
+
+    /// <summary>The chat tab being drawn, empty for a window without any.</summary>
+    internal string ChatTab { get; set; } = "";
+
+    /// <summary>Is the window being drawn extended by <see cref="Render.FourthQuickbar"/>?</summary>
+    internal bool Extended { get; set; }
 
     /// <summary>
     /// Tabs of the window being drawn; empty when it has none. Filled while
@@ -94,6 +108,8 @@ public sealed class RenderContext : IDisposable
 
     public void Dispose()
     {
+        foreach (var icon in Icons.Values) icon?.Dispose();
+        Icons.Clear();
         Textures.Dispose();
         Fonts.Dispose();
     }

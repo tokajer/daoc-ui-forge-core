@@ -216,6 +216,61 @@ public class UndoStackTests
     }
 
     [Fact]
+    public void Typing_in_one_field_is_one_step()
+    {
+        var (pkg, undo) = Watched();
+        string before = Text(pkg, "windows.xml");
+        object first = new(), second = new();
+
+        void Type(string text, object? run)
+        {
+            XmlEdit.SetSub(Label(pkg, "B"), text, "FontName");
+            undo.Close("Type", run);
+        }
+        Type("a", first);
+        Type("ab", first);
+        Type("abc", first);
+        string typed = Text(pkg, "windows.xml");
+        Type("x", second);
+        Type("y", null);
+        Type("z", null);
+
+        foreach (string expected in new[] { "y", "x", "abc" })
+        {
+            Assert.True(undo.Undo());
+            Assert.Equal(expected, Xml.Tx(Label(pkg, "B"), "FontName"));
+        }
+        Assert.True(undo.Undo());
+        Assert.Equal(before, Text(pkg, "windows.xml"));
+        Assert.False(undo.CanUndo);
+
+        // Forward again in one go, and what is typed then is a step of its own.
+        Assert.True(undo.Redo());
+        Assert.Equal(typed, Text(pkg, "windows.xml"));
+        Type("abcd", first);
+        Assert.False(undo.CanRedo);
+        Assert.True(undo.Undo());
+        Assert.Equal(typed, Text(pkg, "windows.xml"));
+    }
+
+    [Fact]
+    public void Typing_after_an_undo_does_not_join_the_step_before()
+    {
+        var (pkg, undo) = Watched();
+        object run = new();
+        XmlEdit.SetSub(Label(pkg, "B"), "one", "FontName");
+        undo.Close("Type", run);
+        XmlEdit.SetSub(Label(pkg, "B"), "two", "TemplateName");
+        undo.Close("Other");
+        undo.Undo();
+
+        XmlEdit.SetSub(Label(pkg, "B"), "three", "FontName");
+        undo.Close("Type", run);
+        undo.Undo();
+        Assert.Equal("one", Xml.Tx(Label(pkg, "B"), "FontName"));
+    }
+
+    [Fact]
     public void A_new_step_throws_the_redo_away()
     {
         var (pkg, undo) = Watched();
@@ -283,6 +338,82 @@ public class UndoStackTests
 
         Assert.False(pkg.Windows.Single(w => w.Id == "alpha").Dirty);
         Assert.Empty(PackageWriter.ChangedFiles(pkg));
+    }
+
+    [Fact]
+    public void After_saving_undo_leaves_something_to_save()
+    {
+        var (pkg, undo) = Watched();
+        string dir = Directory.CreateTempSubdirectory().FullName;
+        void Edit(string file, int height)
+        {
+            XmlEdit.SetSub(pkg.Docs[file].Descendants("Name").First().Parent!, height, "Height");
+            pkg.DirtyFiles.Add(file);
+            undo.Close("Edit");
+        }
+        void Save()
+        {
+            var files = PackageWriter.PendingFiles(pkg);
+            PackageWriter.SaveChanged(pkg, dir);
+            undo.Saved(files);
+        }
+        // The marks have to say the same as the files do.
+        void Check(params string[] differ)
+        {
+            Assert.Equal(differ, PackageWriter.PendingFiles(pkg));
+            foreach (string file in new[] { "assets.xml", "windows.xml" })
+                Assert.Equal(!differ.Contains(file), File.ReadAllText(Path.Combine(dir, file)) == Text(pkg, file));
+            Assert.Equal(differ.Contains("windows.xml"), pkg.Windows.Single().Dirty);
+        }
+
+        try
+        {
+            Edit("windows.xml", 1);
+            Edit("assets.xml", 2);
+            Save();
+            Check();
+
+            undo.Undo();
+            Check("assets.xml");
+            undo.Undo();
+            Check("assets.xml", "windows.xml");
+            undo.Redo();
+            Check("assets.xml");
+            undo.Redo();
+            Check();
+
+            // Saved halfway back, the steps ahead are the ones that differ.
+            undo.Undo();
+            Save();
+            Check();
+            undo.Redo();
+            Check("assets.xml");
+            undo.Undo();
+            Check();
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+    }
+
+    [Fact]
+    public void A_replaced_texture_is_unsaved_again_after_an_undo()
+    {
+        var (pkg, undo) = Watched();
+        pkg.Files["art/tex.tga"] = new byte[] { 9 };
+        undo.Begin("Replace");
+        undo.Capture("art/tex.tga");
+        pkg.Files["art/tex.tga"] = new byte[] { 7 };
+        pkg.AddedFiles.Add("art/tex.tga");
+        undo.Close("Replace");
+
+        PackageWriter.ClearDirty(pkg, new[] { "art/tex.tga" });
+        undo.Saved(new[] { "art/tex.tga" });
+        undo.Undo();
+        Assert.Equal(new[] { "art/tex.tga" }, PackageWriter.PendingFiles(pkg));
+        undo.Redo();
+        Assert.Empty(PackageWriter.PendingFiles(pkg));
     }
 
     [Fact]

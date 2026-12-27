@@ -13,15 +13,15 @@ namespace DaocUiForge.Core.Render;
 /// there looking like a real control — exactly the confusion the original
 /// resolved with <c>.notex</c> and <c>.miss</c>.
 ///
-/// The colour values are taken from the stylesheet of the HTML version (as
+/// The other values are taken from the stylesheet of the HTML version (as
 /// <c>rgba(…)</c> there) so the preview keeps its familiar look.
 /// </summary>
 internal static class Placeholders
 {
     // --- Colours from the original stylesheet --------------------------
 
-    /// <summary>Brass — the base tone of the preview.</summary>
-    public static SKColor Brass(byte alpha) => new(200, 160, 74, alpha);
+    /// <summary>The base tone of everything the preview adds: grey, so it is not taken for part of the window.</summary>
+    public static SKColor Neutral(byte alpha) => new(165, 170, 176, alpha);
 
     /// <summary>Bluish tint for "texture lives in the game folder".</summary>
     public static SKColor Steel(byte alpha) => new(120, 150, 190, alpha);
@@ -147,15 +147,15 @@ internal static class Placeholders
     /// </summary>
     public static void ContentAtRuntime(SKCanvas canvas, SKRect r)
     {
-        Hatch(canvas, r, Brass(33), Brass(13), 4);
-        Border(canvas, r, Brass(87));
+        Hatch(canvas, r, Neutral(33), Neutral(13), 4);
+        Border(canvas, r, Neutral(87));
     }
 
     /// <summary>Like <see cref="ContentAtRuntime"/>, but for cells in lists and grids.</summary>
     public static void ContentAtRuntimeCell(SKCanvas canvas, SKRect r, byte borderAlpha)
     {
-        Hatch(canvas, r, Brass(33), Brass(13), 4);
-        Border(canvas, r, Brass(borderAlpha));
+        Hatch(canvas, r, Neutral(33), Neutral(13), 4);
+        Border(canvas, r, Neutral(borderAlpha));
     }
 
     /// <summary>
@@ -215,7 +215,7 @@ internal static class Placeholders
     /// Hence it sits inside here.</para>
     /// </summary>
     public static void DeclaredFrame(SKCanvas canvas, SKRect r) =>
-        Dashed(canvas, r, Brass(115));   // rgba(200,160,74,.45)
+        Dashed(canvas, r, Neutral(115));
 
     /// <summary>
     /// The client-native tab row of a chat-style window (&lt;TabName&gt; on the
@@ -233,7 +233,7 @@ internal static class Placeholders
 
         using var pInactive = new SKPaint
         {
-            Color = new SKColor(230, 220, 190, 230),
+            Color = new SKColor(225, 225, 228, 230),
             TextSize = 10,
             IsAntialias = true,
             TextAlign = SKTextAlign.Center,
@@ -261,9 +261,9 @@ internal static class Placeholders
             var box = new SKRect(x, r.Top, Math.Min(x + w, r.Right), r.Bottom);
             // The active tab reads as raised/pressed (solid fill, no dash);
             // the rest stay the dim outline they always were.
-            Fill(canvas, box, on ? Brass(90) : Brass(46));
-            if (on) Border(canvas, box, Brass(200));
-            else Dashed(canvas, box, Brass(140));
+            Fill(canvas, box, on ? Neutral(90) : Neutral(46));
+            if (on) Border(canvas, box, Neutral(200));
+            else Dashed(canvas, box, Neutral(140));
             if (box.Width >= 10) canvas.DrawText(name, box.MidX, baseline, p);
             x = box.Right;
         }

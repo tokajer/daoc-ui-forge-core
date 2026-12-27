@@ -1,6 +1,7 @@
 using System.Text;
 using DaocUiForge.Core.Ingest;
 using DaocUiForge.Core.Model;
+using DaocUiForge.Core.Reference;
 using DaocUiForge.Core.Render;
 using SkiaSharp;
 using Xunit;
@@ -229,7 +230,7 @@ public class WindowRendererTests
            the elements of ALL tabs count, the window grows to the sum of all
            tab contents. */
         var pkg = Pkg("""
-            <Interface><WindowTemplate><Name>w</Name>
+            <Interface><WindowTemplate><Name>w</Name><WindowId>MiniInfo</WindowId>
               <Width>200</Width><Height>60</Height>
               <TabsDef><Name>strip</Name><Width>200</Width><Height>18</Height>
                 <Tab><Id>1</Id><Name>One</Name></Tab>
@@ -255,7 +256,7 @@ public class WindowRendererTests
         /* Otherwise the window size ratchets up: the growing element grows to
            the content width, which grows again as a result … */
         var pkg = Pkg("""
-            <Interface><WindowTemplate><Name>w</Name>
+            <Interface><WindowTemplate><Name>w</Name><WindowId>MiniInfo</WindowId>
               <Width>100</Width><Height>50</Height>
               <FullResizeImageDef><Name>bg</Name>
                 <Position><X>120</X><Y>0</Y></Position>
@@ -324,7 +325,7 @@ public class WindowRendererTests
         var pkg = PkgWithTexture($"""
             <Interface>
             {TextureXml}
-              <WindowTemplate><Name>w</Name>
+              <WindowTemplate><Name>w</Name><WindowId>MiniInfo</WindowId>
                 <Width>100</Width><Height>40</Height>
                 <FullResizeImageDef><Name>bg</Name>
                   <TemplateName>area</TemplateName>
@@ -342,6 +343,144 @@ public class WindowRendererTests
 
         Assert.Equal(160, res.ContentWidth);          // 150 + 10
         Assert.Equal(255, res.Bitmap.GetPixel(155, 10).Red);   // the background reaches there
+    }
+
+    [Fact]
+    public void OnlyTheItemInfoWindowGrowsWithItsContent()
+    {
+        // In game group_buffs, merchant and community open at their declared
+        // width although labels of theirs reach past it.
+        string Xml(string id) => $"""
+            <Interface><WindowTemplate><Name>w</Name><WindowId>{id}</WindowId>
+              <Width>100</Width><Height>40</Height>
+              <LabelDef><Name>wide</Name><Position><X>50</X><Y>0</Y></Position>
+                <Width>200</Width><Height>10</Height><Label>x</Label></LabelDef>
+            </WindowTemplate></Interface>
+            """;
+
+        using var other = Render(Pkg(Xml("Merchant")), "w");
+        Assert.Equal(100, other.ContentWidth);
+        Assert.Equal(100, other.Bitmap.Width);   // the text is short, so no overflow either
+
+        using var info = Render(Pkg(Xml("MiniInfo")), "w");
+        Assert.Equal(250, info.ContentWidth);
+    }
+
+    [Fact]
+    public void TheCloseButton_IsDrawnFlushWithTheCorner()
+    {
+        const string Xml = """
+            <Interface>
+              <Texture><Name>tex</Name><File>tex.png</File></Texture>
+              <ButtonTemplate><Name>window_close</Name><Size><X>12</X><Y>14</Y></Size>
+                <Texture><TextureName>tex</TextureName><Normal><X>0</X><Y>0</Y></Normal></Texture>
+              </ButtonTemplate>
+              <WindowTemplate><Name>w</Name><Width>100</Width><Height>40</Height>
+                <CloseButton>true</CloseButton></WindowTemplate>
+            </Interface>
+            """;
+
+        using var shown = Render(PkgWithTexture(Xml), "w");
+        Assert.Equal(SKRect.Create(88, 0, 12, 14), shown.CloseBox);
+        Assert.Equal(255, shown.Bitmap.GetPixel(99, 0).Red);
+        Assert.Equal(0, shown.Bitmap.GetPixel(87, 0).Alpha);
+
+        using var faded = Render(PkgWithTexture(Xml), "w", new RenderOptions { Look = new WindowLook(WindowAlpha: 50) });
+        Assert.InRange(faded.Bitmap.GetPixel(99, 0).Alpha, 126, 129);
+
+        using var hidden = Render(PkgWithTexture(Xml), "w", new RenderOptions { ShowChrome = false });
+        Assert.True(hidden.CloseBox.IsEmpty);
+        Assert.Equal(0, hidden.Bitmap.GetPixel(99, 0).Alpha);
+    }
+
+    [Fact]
+    public void AComboMenu_IsAsTransparentAsItsWindow()
+    {
+        var pkg = PkgWithTexture("<Interface>" + TextureXml + """
+              <MenuTemplate><Name>m</Name><Width>10</Width><Height>30</Height>
+                <Texture><TextureName>tex</TextureName>
+                  <Normal><X>0</X><Y>0</Y></Normal><Highlit><X>0</X><Y>0</Y></Highlit></Texture></MenuTemplate>
+              <ComboBoxTemplate><Name>c</Name><MenuTemplate>m</MenuTemplate></ComboBoxTemplate>
+              <WindowTemplate><Name>map_window</Name>
+                <ComboBoxDef><ControlId>1001</ControlId><TemplateName>c</TemplateName></ComboBoxDef>
+              </WindowTemplate></Interface>
+            """);
+        var combo = pkg.Windows[0].Node.Element("ComboBoxDef")!;
+        using var ctx = new RenderContext(pkg, new RenderOptions { Look = new WindowLook(WindowAlpha: 50) });
+
+        using var faded = Overlays.Menu(ctx, combo, -1)!;
+        Assert.InRange(faded.GetPixel(0, 30).Alpha, 126, 129);
+
+        ctx.Options.Look = null;
+        using var full = Overlays.Menu(ctx, combo, -1)!;
+        Assert.Equal(255, full.GetPixel(0, 30).Alpha);
+    }
+
+    [Fact]
+    public void TheMapPicture_IsNotStretchedToItsDimensions()
+    {
+        string picture = $"maps/{ClientData.MapsOf(1)[0].Picture}.dds";
+        // 512x512 in DXT1, every block red.
+        var dds = new byte[128 + 128 * 128 * 8];
+        "DDS "u8.CopyTo(dds);
+        "DXT1"u8.CopyTo(dds.AsSpan(84));
+        (dds[13], dds[17], dds[80]) = (2, 2, 4);
+        for (int i = 128; i < dds.Length; i += 8) dds[i + 1] = 0xF8;
+        var pkg = Pkg("""
+            <Interface><WindowTemplate><Name>map_window</Name><Width>520</Width><Height>520</Height>
+              <DynamicImageDef><ControlId>1000</ControlId><TextureName>no_map</TextureName>
+                <Dimensions><X>516</X><Y>516</Y></Dimensions></DynamicImageDef>
+            </WindowTemplate></Interface>
+            """, (picture, dds));
+
+        using var r = Render(pkg, "map_window", new RenderOptions { MapRegion = 1, ShowSampleData = true });
+
+        Assert.Equal(255, r.Bitmap.GetPixel(510, 510).Red);
+        Assert.Equal(0, r.Bitmap.GetPixel(514, 514).Alpha);
+    }
+
+    [Fact]
+    public void TheMenuBar_HasNoCloseButton()
+    {
+        using var res = Render(PkgWithTexture("""
+            <Interface>
+              <Texture><Name>tex</Name><File>tex.png</File></Texture>
+              <ButtonTemplate><Name>window_close</Name><Size><X>12</X><Y>14</Y></Size>
+                <Texture><TextureName>tex</TextureName><Normal><X>0</X><Y>0</Y></Normal></Texture>
+              </ButtonTemplate>
+              <WindowTemplate><Name>menu_bar_window</Name><Width>100</Width><Height>40</Height>
+                <CloseButton>true</CloseButton></WindowTemplate>
+            </Interface>
+            """), "menu_bar_window");
+
+        Assert.True(res.CloseBox.IsEmpty);
+    }
+
+    [Theory]
+    [InlineData("w", 100, 17)]
+    [InlineData("w", 200, 68)]
+    [InlineData("concentration", 100, 18)]
+    public void ACentredLabel_IsCentredInTheWindow_OnceThatIsResized(string name, int width, int left)
+    {
+        var pkg = Pkg($"""
+            <Interface><WindowTemplate><Name>{name}</Name><Width>100</Width><Height>40</Height>
+              <LabelDef><Position><X>17</X><Y>0</Y></Position><Width>64</Width><Height>16</Height><Label>x</Label>
+              <Alignment><CenterHorizontally>true</CenterHorizontally></Alignment></LabelDef>
+            </WindowTemplate></Interface>
+            """);
+        using var ctx = new RenderContext(pkg);
+        using var res = WindowRenderer.Render(ctx, pkg.Windows[0], (width, 40));
+
+        Assert.Equal(left, res.Elements[0].Bounds.Left);
+    }
+
+    [Fact]
+    public void WithoutAChosenTab_TheElementsOfAllTabsShow()
+    {
+        using var res = Render(Pkg(TabWindow), "w", new RenderOptions { ActiveTab = "" });
+
+        Assert.Contains("only_one", NamesOf(res));
+        Assert.Contains("only_two", NamesOf(res));
     }
 
     // ---------------------------------------------------------------

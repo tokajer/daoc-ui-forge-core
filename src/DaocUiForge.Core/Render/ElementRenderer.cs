@@ -1,5 +1,6 @@
 using System.Xml.Linq;
 using DaocUiForge.Core.Model;
+using DaocUiForge.Core.Reference;
 using SkiaSharp;
 using static DaocUiForge.Core.Render.RenderMath;
 
@@ -85,6 +86,7 @@ public static partial class ElementRenderer
 
         s.Align = Xml.Sub(def, "Alignment");
         double left = pos.X, top = pos.Y;
+        if (ctx.Extended) top += FourthQuickbar.Shift(def);
 
         /* A TabsDef lands at TWICE its <Position> — the client lays the tab
            buttons and the control area out from the control's own position a
@@ -113,8 +115,8 @@ public static partial class ElementRenderer
            just as it does without the flag. */
         if (s.Align is not null)
         {
-            if (s.W > 0 && Flag(s.Align, "GrowWidth")) s.W += Math.Max(0, ctx.GrowW - winW);
-            if (s.H > 0 && Flag(s.Align, "GrowHeight")) s.H += Math.Max(0, ctx.GrowH - winH);
+            if (s.W > 0 && Flag(s.Align, "GrowWidth")) s.W = Math.Max(1, s.W + Math.Max(0, ctx.GrowW - winW) + ctx.GainW);
+            if (s.H > 0 && Flag(s.Align, "GrowHeight")) s.H = Math.Max(1, s.H + Math.Max(0, ctx.GrowH - winH) + ctx.GainH);
         }
 
         /* The "chat" window's type-to-chat row (ControlId 1001-1004) is not
@@ -136,13 +138,27 @@ public static partial class ElementRenderer
         if (ctx.WindowId.Equals("chat", StringComparison.OrdinalIgnoreCase))
         {
             string cid = Xml.Tx(def, "ControlId");
+            if (!ctx.Options.ChatInput && cid is "1001" or "1002" or "1003" or "1004") s.Hidden = true;
             if (cid == "1002" || cid == "1003") { top = winH - s.H - 4; left = 50; s.W -= 50; }
             else if (cid == "1001") { top = winH - 22; left = 28; }
             else if (cid == "1004") { top = winH - 22; left = 6; }
             // The log fills the window down to 4 px above the input row, whatever
             // <Height> says (measured in an in-game screenshot, 2026-12-23).
-            else if (def.Name.LocalName == "ChatControlDef") s.H = Math.Max(0, winH - pos.Y - 24);
+            else if (def.Name.LocalName == "ChatControlDef") s.H = Math.Max(0, winH - pos.Y - (ctx.Options.ChatInput ? 24 : 4));
         }
+
+        var spot = PlaceByClient(s);
+
+        // training_window has more rows than a character has specializations.
+        if (ctx.Options.ShowSampleData && s.Tag is "HorizontalSliderDef" or "ScalarLabelDef"
+            && SampleData.AdapterOf(def) is var level && level.StartsWith("spec_level", StringComparison.Ordinal)
+            && ctx.Reference.Texts.GetValueOrDefault(level.Replace("level", "name")) is "")
+            s.Hidden = true;
+
+        // The client takes the group finder button away while one is in a group, as the sample character is.
+        if (ctx.Options is { ShowSampleData: true, ShowEditorHints: false }
+            && WindowEvents.Normalize(ctx.WindowId) == "statsgroup" && Xml.Tx(def, "ControlId") == "1006")
+            s.Hidden = true;
 
         // Read display text WITHOUT trimming: in DAoC packages leading
         // spaces are alignment, not an accident (see Xml.TxDisplay).
@@ -182,7 +198,7 @@ public static partial class ElementRenderer
                 left = winW - s.W - pos.X;
             if (Flag(s.Align, "Bottom") || Flag(s.Align, "OffsetBottom"))
                 top = winH - s.H - pos.Y;
-            if (Flag(s.Align, "CenterHorizontally"))
+            if (Editing.ElementGeometry.CentredInWindow(def, ctx.GainW != 0 || ctx.GainH != 0))
             {
                 if (s.W == 0) s.W = winW;
                 left = JsRound((winW - s.W) / 2);
@@ -193,6 +209,8 @@ public static partial class ElementRenderer
                 top = JsRound((winH - s.H) / 2);
             }
         }
+
+        if (spot is { } at) (left, top) = (at.X - s.W / 2, at.Y - s.H / 2);
 
         float bx = (float)JsRound(left), by = (float)JsRound(top);
 
@@ -231,6 +249,13 @@ public static partial class ElementRenderer
             MissingTextures = noTex,
         };
         result.Bounds = bounds;
+        result.TabCells = s.TabCells;
+        result.Groups = s.Groups;
+        result.HiddenRows = s.HiddenRows;
+        // What a label or a combo box really covers; the declared <Width> of a
+        // label is often far wider than its text.
+        result.PaintedRight = s.Tag is "LabelDef" or "ScalarLabelDef" or "ComboBoxDef"
+            ? bx + s.ContentW : bounds.Right;
 
         if (s.Hidden) return result;   // display:none — the box counts, the content does not
 
@@ -313,6 +338,41 @@ public static partial class ElementRenderer
             default: return false;
         }
     }
+
+    /// <summary>
+    /// Symbols the client puts on a map while it runs. They all declare the
+    /// position 0,0. Returns the centre of one that has a fixed place; those
+    /// without one are hidden.
+    /// </summary>
+    private static SKPoint? PlaceByClient(ElState s)
+    {
+        string window = s.Ctx.WindowId, id = Xml.Tx(s.Def, "ControlId");
+
+        if (window.Equals("map_window", StringComparison.OrdinalIgnoreCase))
+        {
+            // Quest marks, the group, and the area list of a zone without areas.
+            if (id is "1050" or "1051" or "1002" || (id.Length == 4 && id.StartsWith("110"))) s.Hidden = true;
+            if (id != "1004") return null;
+            var map = s.Def.Parent!.Elements("DynamicImageDef").FirstOrDefault();
+            return MapBox(map) is { } box ? new SKPoint(box.MidX, box.MidY) : null;
+        }
+
+        if (!ClientData.IsWarMap(window) || !ClientData.IsWarMapSymbol(id)) return null;
+        var spot = ClientData.WarMapSpot(window, id);
+        var tile = spot is null ? null : s.Def.Parent!.Elements("ImageAreaDef")
+            .FirstOrDefault(e => Xml.Tx(e, "ControlId") == spot.Tile);
+        if (tile is null)
+        {
+            s.Hidden = true;
+            return null;
+        }
+        s.Level = spot!.Level;
+        var origin = Pt(tile, "Position") ?? default;
+        return new SKPoint(origin.X + (float)spot.X, origin.Y + (float)spot.Y);
+    }
+
+    private static SKRect? MapBox(XElement? map) =>
+        Pt(map, "Position") is { } p && Pt(map, "Dimensions") is { } d ? SKRect.Create(p.X, p.Y, d.X, d.Y) : null;
 
     // --- shared helpers ----------------------------------------------
 
@@ -463,6 +523,27 @@ public static partial class ElementRenderer
         public RenderContext Ctx { get; }
         public XElement Def { get; }
         public string Tag { get; }
+
+        /// <summary>Tab id and button, relative to the element.</summary>
+        public List<(string Id, SKRect Cell)> TabCells { get; } = new();
+
+        /// <summary>Index and row of every visible tree group, relative to the element.</summary>
+        public List<(int Group, SKRect Cell)> Groups { get; } = new();
+
+        public int HiddenRows { get; set; }
+
+        /// <summary>The texture state a button is drawn in, after its template tags.</summary>
+        public string ButtonState
+        {
+            get
+            {
+                bool hot = ReferenceEquals(Opt.Hovered, Def);
+                bool down = (hot && Opt.MouseDown) 
+                    || Opt.Checked.Contains(Def) != (Opt.ShowSampleData && ClientData.IsTicked(Def));
+                return down ? hot && !Opt.MouseDown ? "PressedHighlit" : "Pressed"
+                    : hot ? "NormalHighlit" : "Normal";
+            }
+        }
         public double WinW { get; }
         public double WinH { get; }
 
@@ -498,6 +579,9 @@ public static partial class ElementRenderer
         /// other.
         /// </summary>
         public bool ShowedSubstitute { get; set; }
+
+        /// <summary>The sprite level the client sets, null when the adapter decides.</summary>
+        public int? Level { get; set; }
 
         /// <summary>display:none — only for effect icons without a matching state.</summary>
         public bool Hidden { get; set; }

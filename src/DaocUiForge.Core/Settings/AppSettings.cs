@@ -79,11 +79,16 @@ public sealed class AppSettings
     public string? StageColor { get; set; }
 
     /// <summary>
-    /// An image behind the window — DAoCEd's <c>BackgroundImage</c>. Without
-    /// one the "game backdrop" is the painted stand-in the original uses, which
-    /// says roughly "sky, grass, ground" and no more.
+    /// The player's own image behind the window — DAoCEd's
+    /// <c>BackgroundImage</c>.
     /// </summary>
     public string? BackdropImage { get; set; }
+
+    /// <summary>
+    /// The scene behind the windows, by its name in the editor. Null is the
+    /// player's own picture when there is one, the first scene otherwise.
+    /// </summary>
+    public string? Backdrop { get; set; }
 
     /// <summary>The marker around the selected element (<c>ColorSelect</c>).</summary>
     public string SelectionColor { get; set; } = DefaultSelectionColor;
@@ -109,6 +114,12 @@ public sealed class AppSettings
 
     public bool ShowZones { get; set; }
 
+    /// <summary>
+    /// The marks only an editor needs (click areas, stand-ins for icons the game
+    /// fills). Off, so that a window looks the way it does in game.
+    /// </summary>
+    public bool ShowEditorHints { get; set; }
+
     // --- The panes, as they were left ---------------------------------
 
     /// <summary>
@@ -116,7 +127,7 @@ public sealed class AppSettings
     /// that resets on every start is a width nobody drags twice. Not in the
     /// settings dialog: it is set by dragging, not by typing.
     /// </summary>
-    public int ListPaneWidth { get; set; } = 270;
+    public int ListPaneWidth { get; set; } = 310;
 
     public const int MinListPaneWidth = 170;
 
@@ -124,6 +135,18 @@ public sealed class AppSettings
 
     /// <summary>Width of the properties pane on the right.</summary>
     public int InspectorPaneWidth { get; set; } = 280;
+
+    /// <summary>Is the properties pane open, or folded to a strip at the edge?</summary>
+    public bool ShowInspector { get; set; } = true;
+
+    /// <summary>Does the game view show the properties of what is clicked?</summary>
+    public bool ShowGameInspector { get; set; } = true;
+
+    /// <summary>Does the game view start with the fourth quickbar of Eden?</summary>
+    public bool ShowFourthQuickbar { get; set; }
+
+    /// <summary>Does a drag in the preview move the element under the mouse, or the whole window?</summary>
+    public bool MoveElements { get; set; }
 
     public const int MinInspectorPaneWidth = 200;
 

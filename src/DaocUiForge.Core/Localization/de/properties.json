@@ -13,7 +13,7 @@
  "Alignment": "Ausrichtung",
  "An element without an assignment shows on every tab.": "Ein Element ohne Zuordnung erscheint auf jedem Reiter.",
  "Anchor at the window's top left corner": "An der oberen linken Ecke des Fensters verankern",
- "Back": "Hinten",
+ "Back": "Zurück",
  "Back to 0,0": "Zurück auf 0,0",
  "Back to normal": "Zurück auf normal",
  "Base adapter": "Basisadapter",
@@ -54,7 +54,6 @@
  "Default tooltips": "Standard-Tooltips",
  "Delete the window “{0}”?": "Das Fenster „{0}“ löschen?",
  "Delete this element?": "Dieses Element löschen?",
- "Delete window": "Fenster löschen",
  "Dockable icon": "Andockbares Symbol",
  "Drawing order": "Zeichenreihenfolge",
  "Drawn first of all": "Wird zuerst gezeichnet",
@@ -69,7 +68,6 @@
  "Filter…": "Filtern…",
  "Font": "Schrift",
  "Forward": "Vor",
- "Front": "Vorn",
  "Full resize image": "Voll dehnbares Bild",
  "Further tags": "Weitere Tags",
  "Grow height": "Höhe wächst",
@@ -193,7 +191,5 @@
  "{0} × {1} px": "{0} × {1} px",
  "{0} — a number. With a maximum beside it a bar fills to value / maximum; without one a value between 0 and 100 counts as a percentage.": "{0} — eine Zahl. Mit einem Maximum daneben füllt sich ein Balken auf Wert / Maximum; ohne eines gilt ein Wert zwischen 0 und 100 als Prozentangabe.",
  "{0} — text. The preview shows this wherever the adapter is named.": "{0} — Text. Die Vorschau zeigt ihn überall, wo der Adapter genannt wird.",
- "— none —": "— keine —",
- "▲ forward": "▲ vor",
- "▼ back": "▼ zurück"
+ "— none —": "— keine —"
 }

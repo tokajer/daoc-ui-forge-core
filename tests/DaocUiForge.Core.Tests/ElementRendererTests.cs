@@ -149,14 +149,80 @@ public class ElementRendererTests
         var pkg = Empty();
 
         var el = Render(pkg, Def("""
-            <LabelDef>
-              <Width>100</Width><Height>10</Height><Label>x</Label>
+            <ImageAreaDef>
+              <Width>100</Width><Height>10</Height>
               <Alignment><CenterHorizontally>true</CenterHorizontally></Alignment>
-            </LabelDef>
+            </ImageAreaDef>
             """), winW: 201);
 
         Assert.NotNull(el);
         Assert.Equal(51, el.Bounds.Left);
+    }
+
+    [Fact]
+    public void ACentredLabelOfFixedWidth_StaysAtItsPosition()
+    {
+        // In game the slot names of mount_window stand side by side: their text
+        // is centred inside <Width>, the label itself is not moved, growing or not.
+        static XElement Label(string more) => Def($"""
+            <LabelDef><Position><X>17</X><Y>0</Y></Position>
+              <Width>64</Width><Height>16</Height><Label>x</Label>
+              <Alignment><CenterHorizontally>true</CenterHorizontally>{more}</Alignment></LabelDef>
+            """);
+
+        Assert.Equal(17, Render(Empty(), Label(""), winW: 200)!.Bounds.Left);
+        Assert.Equal(17, Render(Empty(), Label("<GrowWidth>true</GrowWidth>"), winW: 200)!.Bounds.Left);
+    }
+
+    [Fact]
+    public void LettersBeyondTheWidthOfALabel_AreLeftOut()
+    {
+        static float Painted(string width) => Render(Empty(), Def($"""
+            <LabelDef><Position><X>0</X><Y>0</Y></Position>{width}<Height>16</Height><Label>HHHHHH</Label></LabelDef>
+            """), winW: 200)!.PaintedRight;
+
+        float all = Painted(""), cut = Painted("<Width>30</Width>");
+        Assert.True(all > 30);
+        Assert.InRange(cut, 1, 31);
+    }
+
+    [Fact]
+    public void GlyphAdvances_GoToTheNextWholePixel()
+    {
+        // Also from a whole one: in game a digit of exactly 6.0 px takes 7.
+        // The image is as wide as the text that runs out of a one-pixel window.
+        var pkg = Pkg("""
+            <Interface><WindowTemplate><Name>w</Name><Width>1</Width><Height>20</Height>
+              <LabelDef><Label>Page 10</Label></LabelDef></WindowTemplate></Interface>
+            """);
+        using var ctx = new RenderContext(pkg, new RenderOptions());
+        using var res = WindowRenderer.Render(ctx, pkg.Windows[0]);
+        using var paint = new SKPaint { Typeface = ctx.Fonts.Typeface(null), TextSize = ctx.Fonts.SizePx(null) };
+
+        double expected = "Page 10".Sum(ch => Math.Floor(paint.MeasureText(ch.ToString()) + 0.001) + 1);
+        Assert.Equal(expected, res.Bitmap.Width);
+    }
+
+    [Fact]
+    public void TabCells_LieSideBySideAndAnswerForTheirTab()
+    {
+        var pkg = Pkg("""
+            <Interface>
+              <TabsTemplate><Name>t</Name><TabButtonTemplate>b</TabButtonTemplate><TabXOffset>0</TabXOffset></TabsTemplate>
+              <ButtonTemplate><Name>b</Name><Size><X>40</X><Y>18</Y></Size></ButtonTemplate>
+            </Interface>
+            """);
+        var el = Render(pkg, Def("""
+            <TabsDef><TemplateName>t</TemplateName><Position><X>5</X><Y>10</Y></Position>
+              <Width>150</Width><Height>60</Height>
+              <Tab><Id>1</Id><Name>One</Name></Tab><Tab><Id>2</Id><Name>Two</Name></Tab></TabsDef>
+            """))!;
+
+        // The control lands at twice its position: (10, 20).
+        Assert.Equal("1", el.TabAt(11, 21));
+        Assert.Equal("2", el.TabAt(51, 21));
+        Assert.Null(el.TabAt(11, 45));
+        Assert.Null(el.TabAt(95, 21));
     }
 
     [Fact]
@@ -222,7 +288,9 @@ public class ElementRendererTests
         Assert.NotNull(three);
 
         using var ctx = new RenderContext(pkg, new RenderOptions());
-        float px = ctx.Fonts.SizePx(null), line = ctx.Fonts.LinePx(null);
+        float px = ctx.Fonts.SizePx(null);
+        using var paint = new SKPaint { Typeface = ctx.Fonts.Typeface(null), TextSize = px };
+        float line = MathF.Ceiling(-paint.FontMetrics.Ascent) + MathF.Ceiling(paint.FontMetrics.Descent);
 
         // The box is rounded once, at the end — comparing the differences
         // instead would put the rounding of a fractional advance into them.

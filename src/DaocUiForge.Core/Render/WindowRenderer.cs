@@ -64,20 +64,31 @@ public static class WindowRenderer
         new(@"^group_color\d+$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     /// <summary>Draw one window of the package.</summary>
-    public static RenderedWindow Render(RenderContext ctx, WindowDef win) =>
-        Render(ctx, win.Node);
+    /// <param name="size">The size a player gave it, null for the declared one.</param>
+    /// <param name="tabNames">The chat tabs a player set up instead of the declared ones.</param>
+    public static RenderedWindow Render(RenderContext ctx, WindowDef win,
+        (int W, int H)? size = null, IReadOnlyList<string>? tabNames = null) =>
+        Render(ctx, win.Node, size, tabNames);
 
     /// <summary>
     /// Draw a &lt;WindowTemplate&gt; node. An overload of its own because
     /// tests and the template browser only have the node, not a
     /// <see cref="WindowDef"/>.
     /// </summary>
-    public static RenderedWindow Render(RenderContext ctx, XElement node)
+    public static RenderedWindow Render(RenderContext ctx, XElement node,
+        (int W, int H)? size = null, IReadOnlyList<string>? tabNames = null)
     {
         // Missing size: 300 × 200, as in the original (line 2007).
         double declW = Num(Xml.Tx(node, "Width"), 300);
         double declH = Num(Xml.Tx(node, "Height"), 200);
         ctx.WindowId = Xml.NameOf(node);
+
+        (ctx.GainW, ctx.GainH) = (0, 0);
+        if (size is { } given)
+        {
+            (ctx.GainW, ctx.GainH) = (given.W - declW, given.H - declH);
+            (declW, declH) = (given.W, given.H);
+        }
 
         // Only children whose name ends in "Def" are elements. Anything else
         // (TabsDef siblings such as TabControl, metadata) is not.
@@ -85,12 +96,25 @@ public static class WindowRenderer
             .Where(e => e.Name.LocalName.EndsWith("Def", StringComparison.Ordinal))
             .ToList();
 
+        ctx.Extended = ctx.Options.FourthQuickbar && FourthQuickbar.Fits(node);
+        if (ctx.Extended)
+        {
+            declH += FourthQuickbar.Added;
+            FourthQuickbar.Apply(node, kids);
+        }
+
         var tabMap = CollectTabs(ctx, node, kids);
 
         /* Content extent — has to come before drawing (see above). Some
            windows (MiniInfo) grow with their content in the game: the declared
            size is only the starting value. */
         var (contentW, contentH) = MeasureContent(ctx, kids, tabMap, declW, declH);
+        /* Only the item info window is resized to its content by the client.
+           Every other window opens at its declared size: group_buffs, merchant
+           and community all carry labels whose <Width> reaches past the frame
+           and stay exactly as wide as declared (measured in game). */
+        if (!Xml.Tx(node, "WindowId").Equals("MiniInfo", StringComparison.OrdinalIgnoreCase))
+            (contentW, contentH) = (declW, declH);
         ctx.GrowW = contentW;
         ctx.GrowH = contentH;
 
@@ -102,6 +126,11 @@ public static class WindowRenderer
             .Select(e => (e.Value ?? "").Trim())
             .Where(s => s.Length > 0)
             .ToList();
+        if (tabNames is { Count: > 0 }) nativeTabs = tabNames.ToList();
+        int active = ctx.Options.ActiveTab is { } want
+            ? Math.Max(0, nativeTabs.FindIndex(n => n.Equals(want, StringComparison.OrdinalIgnoreCase)))
+            : 0;
+        ctx.ChatTab = nativeTabs.ElementAtOrDefault(active) ?? "";
         ctx.NativeTabBandHeight = ctx.Options.ShowNativeTabs && nativeTabs.Count > 0
             ? NativeTabBarHeight : 0;
 
@@ -113,9 +142,14 @@ public static class WindowRenderer
         var rec = recorder.BeginRecording(
             new SKRect(-MaxSurface, -MaxSurface, MaxSurface, MaxSurface));
 
+        bool chat = nativeTabs.Count > 0;
+        void Fade(bool on) => (ctx.Textures.Alpha, ctx.Fonts.Alpha) = on && ctx.Options.Look is { } look
+            ? (look.WindowAlpha / 100f, look.FontAlpha / 100f) : (1f, 1f);
+
         foreach (var def in kids)
         {
             if (HiddenByTab(ctx, tabMap, def)) continue;
+            Fade(!chat || def.Name.LocalName == "ChatControlDef");
             // <Visible>false</Visible> hides an element (SetVisibleAction in the game).
             if (Xml.Tx(def, "Visible") == "false") continue;
 
@@ -135,6 +169,7 @@ public static class WindowRenderer
             }
         }
 
+        Fade(false);
         using var picture = recorder.EndRecording();
         recorder.Dispose();
 
@@ -149,7 +184,7 @@ public static class WindowRenderer
             var b = el.Bounds;
             if (b.Left < minX) minX = b.Left;
             if (b.Top < minY) minY = b.Top;
-            if (b.Right > maxX) maxX = b.Right;
+            if (el.PaintedRight > maxX) maxX = el.PaintedRight;
             if (b.Bottom > maxY) maxY = b.Bottom;
         }
 
@@ -165,6 +200,8 @@ public static class WindowRenderer
         // --- Replay ----------------------------------------------------
         var bmp = new SKBitmap(new SKImageInfo(bmpW, bmpH,
             SKColorType.Rgba8888, SKAlphaType.Premul));
+        var closeBox = SKRect.Empty;
+        var tabCells = new List<(string, SKRect)>();
         using (var canvas = new SKCanvas(bmp))
         {
             canvas.Clear(SKColors.Transparent);
@@ -192,20 +229,31 @@ public static class WindowRenderer
                that real, declared content paint over it instead of being
                hidden under it; only the strip a window carries no such
                content for stays the placeholder's dashed boxes. */
-            if (ctx.NativeTabBandHeight > 0)
-            {
-                int active = ctx.Options.ActiveTab is { } want
-                    ? Math.Max(0, nativeTabs.FindIndex(n => n.Equals(want, StringComparison.OrdinalIgnoreCase)))
-                    : 0;
-                if (!DrawClientTabs(canvas, ctx, kids, nativeTabs, active, padL, padT))
-                    Placeholders.NativeTabBar(canvas, new SKRect(padL, padT,
-                        padL + (float)declW, padT + NativeTabBarHeight), nativeTabs, active);
-            }
+            var tabButton = Ingest.PackageLoader.FindTemplate(ctx.Package, "tab_button", "HorizontalResizeButtonTemplate");
+            if (tabButton?.Name.LocalName != "HorizontalResizeButtonTemplate") tabButton = null;
+            if (ctx.NativeTabBandHeight > 0 && tabButton is null)
+                Placeholders.NativeTabBar(canvas, new SKRect(padL, padT,
+                    padL + (float)declW, padT + NativeTabBarHeight), nativeTabs, active);
 
             canvas.Save();
             canvas.Translate(padL, padT);
             canvas.DrawPicture(picture);
             canvas.Restore();
+
+            // The client's own row, unlike the placeholder, is on top of the window.
+            if (ctx.NativeTabBandHeight > 0 && tabButton is not null)
+                DrawClientTabs(canvas, ctx, tabButton, kids, nativeTabs, active, padL, padT, Fade, tabCells);
+
+            if (ctx.Options.ShowChrome)
+            {
+                canvas.Save();
+                canvas.Translate(padL, padT);
+                Fade(!chat);
+                closeBox = DrawChrome(canvas, ctx, ReadChrome(node), contentW, contentH);
+                Fade(false);
+                closeBox.Offset(padL, padT);
+                canvas.Restore();
+            }
 
             // Move the element boxes into image coordinates — mouse picking
             // and the element tree run off these later.
@@ -215,6 +263,7 @@ public static class WindowRenderer
                     var b = el.Bounds;
                     el.Bounds = new SKRect(b.Left + padL, b.Top + padT,
                         b.Right + padL, b.Bottom + padT);
+                    el.PaintedRight += padL;
                 }
 
             // The guide goes above the elements (z-index:1 in the original).
@@ -238,22 +287,54 @@ public static class WindowRenderer
             TabMembers = tabMap.ToDictionary(
                 kv => kv.Key, kv => (IReadOnlyList<string>)kv.Value, StringComparer.Ordinal),
             Chrome = ReadChrome(node),
+            CloseBox = closeBox,
+            ChatTabs = tabCells,
             HasEffects = HasEffects(kids),
         };
     }
 
     /// <summary>
+    /// The frame buttons, each flush with its corner. Template names and
+    /// placement are the client's own, measured in game (merchant, wallet, chat).
+    /// </summary>
+    /// <returns>Where the close button is, empty without one.</returns>
+    private static SKRect DrawChrome(SKCanvas canvas, RenderContext ctx, WindowChrome chrome,
+        double winW, double winH)
+    {
+        SKRect Corner(string name, bool right, bool bottom, SKPoint offset = default)
+        {
+            var tpl = Ingest.PackageLoader.FindTemplate(ctx.Package, name, "ButtonTemplate");
+            if (Pt(tpl, "Size") is not { } size) return SKRect.Empty;
+
+            float x = right ? (float)winW - size.X - offset.X : offset.X;
+            float y = bottom ? (float)winH - size.Y - offset.Y : offset.Y;
+            canvas.Save();
+            canvas.Translate(x, y);
+            canvas.ClipRect(new SKRect(0, 0, size.X, size.Y));
+            NineSlice.DrawArea(canvas, ctx.Textures, tpl, size.X, size.Y, "Normal");
+            canvas.Restore();
+            return SKRect.Create(x, y, size.X, size.Y);
+        }
+
+        var close = SKRect.Empty;
+        if (chrome.MoveButton) Corner("window_move", false, false);
+        // In game the menu bar has no close button, whatever the package says.
+        if (chrome.CloseButton && WindowEvents.Normalize(ctx.WindowId) != "menubar") close = Corner("window_close", true, false);
+        else if (chrome.TopRightResizeButton) Corner("resize_top_right", true, false);
+        if (chrome.BottomRightResizeButton) Corner("resize_bottom_right", true, true, chrome.ResizeButtonOffset);
+        if (chrome.BottomLeftResizeButton) Corner("resize_bottom_left", false, true, chrome.ResizeButtonOffset);
+        return close;
+    }
+
+    /// <summary>
     /// The native tab row drawn from the package's <c>tab_button</c> template, the
     /// name the client itself looks up. Padding, gap and the start at the chat log's
-    /// left edge are measured in game. False when the package has no such template.
+    /// left edge are measured in game.
     /// </summary>
-    private static bool DrawClientTabs(SKCanvas canvas, RenderContext ctx, List<XElement> kids,
-        List<string> names, int active, int padL, int padT)
+    private static void DrawClientTabs(SKCanvas canvas, RenderContext ctx, XElement button, List<XElement> kids,
+        List<string> names, int active, int padL, int padT, Action<bool> fade, List<(string Name, SKRect Cell)> cells)
     {
         const float TEXT_PADDING = 8, GAP = 2;
-
-        var button = Ingest.PackageLoader.FindTemplate(ctx.Package, "tab_button", "HorizontalResizeButtonTemplate");
-        if (button is null || button.Name.LocalName != "HorizontalResizeButtonTemplate") return false;
 
         var font = Xml.Sub(button, "Font");
         string fontName = Xml.NameOf(font, "TokaFontRegular10");
@@ -272,14 +353,15 @@ public static class WindowRenderer
             canvas.Save();
             canvas.Translate(x, padT);
             canvas.ClipRect(new SKRect(0, 0, width, (float)height));
+            fade(on);
             NineSlice.DrawTemplate(canvas, ctx.Textures, background, width, height);
             TextDrawer.DrawClientLine(canvas, ctx.Fonts, fontName, names[i], TEXT_PADDING / 2, textTop,
                 ColorOf(font, on ? "ColorPressed" : "ColorNormal", SKColors.White));
             canvas.Restore();
+            fade(false);
+            cells.Add((names[i], SKRect.Create(x, padT, width, (float)height)));
             x += width + GAP;
         }
-
-        return true;
     }
 
     /// <summary>
@@ -326,7 +408,7 @@ public static class WindowRenderer
             AddTabControl(tc);
 
         // Requested tab no longer there → the first one applies.
-        if (ctx.Tabs.Count > 0 && !ctx.Tabs.Any(t => t.Id == ctx.ActiveTab))
+        if (ctx.Tabs.Count > 0 && ctx.ActiveTab != "" && !ctx.Tabs.Any(t => t.Id == ctx.ActiveTab))
             ctx.ActiveTab = ctx.Tabs[0].Id;
 
         return map;
@@ -339,7 +421,7 @@ public static class WindowRenderer
     private static bool HiddenByTab(RenderContext ctx,
         Dictionary<string, List<string>> tabMap, XElement def)
     {
-        if (ctx.Tabs.Count == 0) return false;
+        if (ctx.Tabs.Count == 0 || ctx.ActiveTab == "") return false;
         string cid = Xml.Tx(def, "ControlId");
         if (cid.Length == 0) return false;
         if (!tabMap.TryGetValue(cid, out var ids)) return false;
@@ -411,13 +493,8 @@ public static class WindowRenderer
     /// 2036–2060). They are not elements in the window; the engine creates
     /// them from the window template.
     ///
-    /// <para><b>Why nothing is drawn here.</b> The original creates a
-    /// <c>&lt;div class="wbtn …"&gt;</c> per button — and there is not one CSS
-    /// rule for it. Those buttons have neither size nor colour there, so
-    /// nothing becomes visible. Rather than invent a size (the format names
-    /// none; only the offset from <c>ResizeButtonOffsetX/Y</c>), the values are
-    /// passed on as data. The preview control can draw handles from them, and
-    /// the later inspection report gets to see the fields.</para>
+    /// <para>Drawn by <see cref="DrawChrome"/>, and passed on as data for whoever
+    /// makes them work.</para>
     /// </summary>
     private static WindowChrome ReadChrome(XElement node)
     {
@@ -529,6 +606,12 @@ public sealed class RenderedWindow : IDisposable
 
     /// <summary>Corner buttons and drag zones of the frame.</summary>
     public required WindowChrome Chrome { get; init; }
+
+    /// <summary>Place of the close button in the image; empty without one.</summary>
+    public SKRect CloseBox { get; init; }
+
+    /// <summary>The buttons of the client's own tab row in the image, see <see cref="RenderOptions.ShowNativeTabs"/>.</summary>
+    public IReadOnlyList<(string Name, SKRect Cell)> ChatTabs { get; init; } = Array.Empty<(string, SKRect)>();
 
     /// <summary>
     /// Windows with effect icons or group colours. Only there does the state

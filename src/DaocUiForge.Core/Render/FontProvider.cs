@@ -28,6 +28,9 @@ public sealed class FontProvider : IDisposable
 
     public FontProvider(Package pkg) => _pkg = pkg;
 
+    /// <summary>How opaque text is drawn, between 0 and 1.</summary>
+    internal float Alpha { get; set; } = 1;
+
     /// <summary>
     /// Font data for a name. When the package does not know the name it is
     /// guessed from the name itself, as in the original (e.g. "arial9").
@@ -37,11 +40,23 @@ public sealed class FontProvider : IDisposable
         string key = (name ?? "").Trim();
         if (key.Length > 0 && _pkg.Fonts.TryGetValue(key, out var f)) return f;
 
+        // "TokaSmall@13": the font of that name at another size.
+        if (key.IndexOf('@') is > 0 and var at && int.TryParse(key.AsSpan(at + 1), out int size))
+        {
+            var named = Info(key[..at]);
+            return new FontRef { File = named.File, Height = size, Bold = named.Bold, LineHeight = named.LineHeight };
+        }
+
         // Fallback: read trailing digits as the height.
         int end = key.Length;
         int start = end;
         while (start > 0 && char.IsAsciiDigit(key[start - 1])) start--;
         double height = start < end && int.TryParse(key.AsSpan(start, end - start), out var n) ? n : 11;
+
+        // The client's own texts use fonts no package declares.
+        string game = $"fonts/{key[..start]}.ttf";
+        if (start > 0 && GameFolder.Find(_pkg, game) is not null)
+            return new FontRef { File = game, Height = height };
 
         // An unknown name still gets a typeface of the package, not a system font:
         // the UI's own font is the closest thing to what the game shows.
