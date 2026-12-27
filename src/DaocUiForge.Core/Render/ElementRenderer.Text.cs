@@ -248,14 +248,18 @@ public static partial class ElementRenderer
            text line plus <LinePadding>, whatever the icon's height (16 px icons
            in 18 px rows), and the first row starts one <LinePadding> down. */
         // A tree goes by its icon instead (stats_spells: 16 px icons in 17 px rows).
-        double rowH = (tree && ih > 0 ? ih : TextDrawer.ClientLineHeight(s.Fonts, fn)) + lp;
-        if (rowH <= 0) return;
+        // Without a font a line is 12 px high. With <LinePadding>-12 all rows then share
+        // one place, and the newest entry covers the others (custom18, the pulsing spells).
+        double rowH = (tree && ih > 0 ? ih : named ? TextDrawer.ClientLineHeight(s.Fonts, fn) : 12) + lp;
+        if (rowH < 0) return;
+        // Those icons stand above the box, and the client does not cut them off.
+        if (rowH == 0) s.ClipContent = false;
 
         // keep the scroll bar space on the right free
         double sb = Flag(tpl, "DrawScroll") ? 8 : 0;
         double top = tree ? Num(Xml.Tx(tpl, "OffsetY")) : headH + lp + tto;
         // The last row needs no padding below it.
-        int rows = (int)Math.Max(0, Math.Floor((s.H - top + lp) / rowH));
+        int rows = rowH == 0 ? int.MaxValue : (int)Math.Max(0, Math.Floor((s.H - top + lp) / rowH));
 
         /* <AlternateRowName>/<SelectedRowName> are HorizontalResizeImage
            templates laid under every other row and under the selected one.
@@ -327,11 +331,12 @@ public static partial class ElementRenderer
                 continue;
             }
 
-            // A row with an icon keeps 16 px for it even in a list that names no template.
-            double iconW = row.Icon is not null && iw == 0 ? 16 : iw;
+            // A list that names no icon template goes by its own <IconSize>, else 16 px.
+            var own = row.Icon is not null && iw == 0 ? Pt(tpl, "IconSize") ?? new(16, 16) : new((float)iw, (float)ih);
+            double iconW = own.X;
             if (row.Icon is not null)
             {
-                var cell = SKRect.Create((float)(tree && hasCols ? c1o : cp), (float)y, (float)iconW, (float)(ih > 0 ? ih : 16));
+                var cell = SKRect.Create((float)(tree && hasCols ? c1o : cp), (float)y, (float)iconW, (float)own.Y);
                 if (row.Icon.Length > 0 && !GameIcon.Draw(c, s.Ctx, row.Icon, cell) && s.Opt.ShowEditorHints)
                     Placeholders.ContentAtRuntimeCell(c, cell, 71);
             }

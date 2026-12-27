@@ -322,7 +322,7 @@
     "stats_combat": "Blades\n#628|Shining Blade\t2\n#629,-1,0,-1,10|Return Blade\t4\n#630,-1,-1,-1,-1,-1,12|Taunting Blade\t6\n#631,-1,-1,-1,-1,-1,11|Enervating Blade\t8\n#632,-1,0,-1,-1,5,-1,-1,4|Glowing Blade\t10\n#633,-1,1|Lunging Blade\t12\n#634,-1,1|Auroric Blade\t15\n#635,-1,0|Fire Blade\t18\n#636,-1,0,-1,8|Horizon Blade\t21\n#637,-1,2|Kinetic Blade\t25\n#638,-1,1|Dancing Blade\t29",
     "train_skills": "Regrowth\t16\nNurture\t43\nMusic\t47\nBlades\t29\nBlunt\t1",
     "train_realm": "Augmented Strength\t0\n[Mastery of Arms]\t0\nAugmented Dexterity\t0\n[Mastery of Pain]\t0\n[Mastery of Blocking]\t0\nAugmented Constitution\t0\n[Second Wind]\t0\n[Armor of Faith]\t0\nAugmented Quickness\t0\n[Dodger]\t0\nAugmented Acuity\t0\n[Serenity]\t0\n[Ethereal Bond]\t0\n[Wild Healing]\t0",
-    "conc_list": "#191,2|{stats_name}\n#10,3|{stats_name}\n#206,2|{group_name0}\n#100,3|{group_name1}",
+    "conc_list": "#191,2|{stats_name}\n#10,3|{stats_name}\n#206,2|{group_name0}\n#100,3|{group_name1}\n#132,3,-1,-1,-1,-1,-1,-1,-1,104|Pulse: Clear..",
     "guild_members": "{stats_name}\t50\tBard\t8\tS\tLough Derg\nAldric\t50\tDrui\t3\tG\tEmain Macha\nBrunhilde\t50\tHero\t4\tG\tEmain Macha\nMerlinus\t50\tEldr\t5\tG\tEmain Macha\nOsric\t50\tChmp\t2\tS\tBreifine\nElspeth\t46\tMent\t6\tS\tMount Collory\nGodwin\t38\tRang\t7\tS\tShannon Estuary\nIsolde\t24\tEnch\t8\tS\tConnacht\nWat\t12\tNigh\t9\tS\tSilvermine Mts.",
     "alliance_members": "{guild_name}\nKnights of Breifine\nThe Crauchon Watch",
     "friends_members": "Aldric\nBrunhilde",

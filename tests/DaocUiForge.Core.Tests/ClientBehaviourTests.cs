@@ -59,6 +59,29 @@ public class ClientBehaviourTests
         Assert.False(GameIcon.Draw(canvas, ctx, "99999", new SKRect(0, 0, 32, 32)));
     }
 
+    [Fact]
+    public void RowsWithoutHeight_ShareOnePlaceAndTheLastCoversThem()
+    {
+        // A list of pulsing spells: no font, line padding -12, icons of its own size.
+        var pkg = Pkg("""
+            <WindowTemplate><Name>w</Name><Width>34</Width><Height>34</Height>
+              <ListBoxDef><Position><X>0</X><Y>13</Y></Position><Width>40</Width><Height>32</Height>
+                <AdapterName>t</AdapterName><TemplateName>lt</TemplateName><IconTemplate></IconTemplate></ListBoxDef>
+            </WindowTemplate>
+            <ListBoxTemplate><Name>lt</Name><LinePadding>-12</LinePadding><CellPadding>1</CellPadding>
+              <TextFont><Name></Name></TextFont><IconSize><X>32</X><Y>32</Y></IconSize></ListBoxTemplate>
+            """,
+            ("icons/spl_100.bmp", Png(320, 320, b =>
+            {
+                Fill(b, 0, 0, 32, 32, SKColors.Red);
+                Fill(b, 32, 0, 32, 32, SKColors.Lime);
+            })));
+        using var list = Render(pkg, new RenderOptions(), Texts("t", "#100|a\n#100|b\n#101|c"));
+        Assert.Equal(SKColors.Lime, list.Bitmap.GetPixel(1, 1));
+        Assert.Equal(SKColors.Lime, list.Bitmap.GetPixel(32, 32));
+        Assert.Equal(0, Assert.Single(list.Elements).HiddenRows);
+    }
+
     private const string Tree = """
         <WindowTemplate><Name>w</Name><Width>200</Width><Height>54</Height>
           <TreeControlDef><Name>tree</Name><Width>200</Width><Height>54</Height><Adapter>t</Adapter>
