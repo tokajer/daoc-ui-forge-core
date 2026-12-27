@@ -216,6 +216,61 @@ public class UndoStackTests
     }
 
     [Fact]
+    public void Typing_in_one_field_is_one_step()
+    {
+        var (pkg, undo) = Watched();
+        string before = Text(pkg, "windows.xml");
+        object first = new(), second = new();
+
+        void Type(string text, object? run)
+        {
+            XmlEdit.SetSub(Label(pkg, "B"), text, "FontName");
+            undo.Close("Type", run);
+        }
+        Type("a", first);
+        Type("ab", first);
+        Type("abc", first);
+        string typed = Text(pkg, "windows.xml");
+        Type("x", second);
+        Type("y", null);
+        Type("z", null);
+
+        foreach (string expected in new[] { "y", "x", "abc" })
+        {
+            Assert.True(undo.Undo());
+            Assert.Equal(expected, Xml.Tx(Label(pkg, "B"), "FontName"));
+        }
+        Assert.True(undo.Undo());
+        Assert.Equal(before, Text(pkg, "windows.xml"));
+        Assert.False(undo.CanUndo);
+
+        // Forward again in one go, and what is typed then is a step of its own.
+        Assert.True(undo.Redo());
+        Assert.Equal(typed, Text(pkg, "windows.xml"));
+        Type("abcd", first);
+        Assert.False(undo.CanRedo);
+        Assert.True(undo.Undo());
+        Assert.Equal(typed, Text(pkg, "windows.xml"));
+    }
+
+    [Fact]
+    public void Typing_after_an_undo_does_not_join_the_step_before()
+    {
+        var (pkg, undo) = Watched();
+        object run = new();
+        XmlEdit.SetSub(Label(pkg, "B"), "one", "FontName");
+        undo.Close("Type", run);
+        XmlEdit.SetSub(Label(pkg, "B"), "two", "TemplateName");
+        undo.Close("Other");
+        undo.Undo();
+
+        XmlEdit.SetSub(Label(pkg, "B"), "three", "FontName");
+        undo.Close("Type", run);
+        undo.Undo();
+        Assert.Equal("one", Xml.Tx(Label(pkg, "B"), "FontName"));
+    }
+
+    [Fact]
     public void A_new_step_throws_the_redo_away()
     {
         var (pkg, undo) = Watched();

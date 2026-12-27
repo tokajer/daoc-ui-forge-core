@@ -50,6 +50,8 @@ namespace DaocUiForge.Core.Editing;
 ///   the time the new one raises its first event it is already among
 ///   them.</item>
 /// </list>
+/// <para>Typing reports every letter. <see cref="Close(string, object?)"/> with the same
+/// run makes one step of all of it.</para>
 /// <para>A step nobody closes stays open and merges into the next one. That is
 /// the price of a missed call site here, and it is a coarse undo rather than a
 /// lost one.</para>
@@ -70,6 +72,9 @@ public sealed class UndoStack
 
     private Package? _pkg;
     private Step? _open;
+
+    /// <summary>The run the last step belongs to, null when nothing may be added to it.</summary>
+    private object? _run;
     private bool _suspended;
 
     /// <summary>Follow this package, forgetting whatever was on the stack.</summary>
@@ -79,6 +84,7 @@ public sealed class UndoStack
         _undo.Clear();
         _redo.Clear();
         _open = null;
+        _run = null;
         _pkg = pkg;
         Hook();
     }
@@ -110,10 +116,24 @@ public sealed class UndoStack
     /// Close the step that is open and give it a name — what an interface that
     /// reports an edit after making it can call.
     /// </summary>
-    public void Close(string label)
+    /// <param name="run">
+    /// What the edit is a part of, such as one visit to a text field. Edits of the same
+    /// run in a row are one step.
+    /// </param>
+    public void Close(string label, object? run = null)
     {
-        if (_open is not null) _open.Label = label;
+        if (_open is null) return;
+        _open.Label = label;
+
+        if (run is not null && ReferenceEquals(run, _run) && !Created(_open).Any())
+        {
+            // The step before it has the older state, which is the one to go back to.
+            _undo[^1].TakeOver(_open);
+            _open = null;
+            return;
+        }
         Close();
+        _run = run;
     }
 
     /// <summary>
@@ -137,6 +157,7 @@ public sealed class UndoStack
         if (_pkg is null) return false;
 
         Close();                 // the action in progress is an action too
+        _run = null;
         if (_undo.Count == 0) return false;
 
         _redo.Add(Apply(Pop(_undo)));
@@ -147,6 +168,7 @@ public sealed class UndoStack
     public bool Redo()
     {
         if (_pkg is null || _redo.Count == 0) return false;
+        _run = null;
         _undo.Add(Apply(Pop(_redo)));
         return true;
     }
@@ -184,6 +206,7 @@ public sealed class UndoStack
         if (_undo.Count > Depth) _undo.RemoveAt(0);
         _redo.Clear();
         _open = null;
+        _run = null;
     }
 
     private bool Changed(Step step) => step.Keys.Count > 0 || Created(step).Any();
@@ -332,6 +355,18 @@ public sealed class UndoStack
 
         /// <summary>Which documents the package had when the step began.</summary>
         public required HashSet<string> DocKeys { get; init; }
+
+        /// <summary>Add the files of a later step that this one has not touched.</summary>
+        public void TakeOver(Step later)
+        {
+            foreach (string key in later.Keys)
+            {
+                if (!Keys.Add(key)) continue;
+                Docs[key] = later.Docs[key];
+                Files[key] = later.Files[key];
+                Paths[key] = later.Paths[key];
+            }
+        }
 
         public required HashSet<string> DirtyFiles { get; init; }
         public required HashSet<string> AddedFiles { get; init; }

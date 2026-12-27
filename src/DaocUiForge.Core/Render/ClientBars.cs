@@ -18,6 +18,9 @@ public static class ClientBars
     /// <summary>Slots of a bar, and how far apart they are.</summary>
     private const int Slots = 10, Pitch = 34;
 
+    /// <summary>Pages of a bar. After the last comes the first again.</summary>
+    public const int Pages = 10;
+
     private const int Icon = 32;
 
     public static IReadOnlyList<WindowDef> Quickbars { get; } =
@@ -41,7 +44,14 @@ public static class ClientBars
         (23, 15, new[] { "..#..", ".#.#.", "#...#", ".....", "..#..", ".#.#.", "#...#", ".....", "..#..", ".#.#.", "#...#" }),
     };
 
-    public static SKBitmap RenderQuickbar(RenderContext ctx, int bar)
+    /// <summary>What a click on a quickbar turns: 1 for the next page, -1 for the one before, 0 beside the arrows.</summary>
+    public static int PageStep(WindowDef win, double x, double y) =>
+        !Quickbars.Contains(win) || y is < 13 or >= 39 ? 0
+        : x is >= 1 and < 12 ? -1
+        : x is >= 20 and < 31 ? 1 : 0;
+
+    /// <param name="page">Counted from 0.</param>
+    public static SKBitmap RenderQuickbar(RenderContext ctx, int bar, int page = 0)
     {
         var bmp = Empty(373, 42);
         using var canvas = new SKCanvas(bmp);
@@ -68,12 +78,12 @@ public static class ClientBars
             for (int y = 0; y < rows.Length; y++)
             for (int x = 0; x < rows[y].Length; x++)
                 if (rows[y][x] == '#') bmp.SetPixel(left + x, top + y, new SKColor(0xD0, 0xD0, 0xD0, 0xD0));
-        TextDrawer.DrawClientLine(canvas, ctx.Fonts, Font, "1", 13, 13, SKColors.White);
+        TextDrawer.DrawClientLine(canvas, ctx.Fonts, Font, $"{page + 1}", 13, 13, SKColors.White);
 
         if (!ctx.Options.ShowSampleData) return bmp;
         var icons = ctx.Reference.Quickbars.ElementAtOrDefault(bar) ?? Array.Empty<string>();
-        for (int i = 0; i < Math.Min(Slots, icons.Count); i++)
-            if (icons[i].Length > 0) Draw(canvas, ctx, icons[i], 33 + i * Pitch, 9);
+        for (int i = 0; i < Slots; i++)
+            if (icons.ElementAtOrDefault(page * Slots + i) is { Length: > 0 } icon) Draw(canvas, ctx, icon, 33 + i * Pitch, 9);
         return bmp;
     }
 
@@ -124,11 +134,12 @@ public static class ClientWindows
         : ClientBars.Quickbars.Append(ClientBars.Effects).FirstOrDefault(w => w.Id == id);
 
     /// <summary>The picture, or null for a window of the package.</summary>
-    public static SKBitmap? Render(RenderContext ctx, WindowDef win)
+    /// <param name="page">The page of a quickbar, counted from 0.</param>
+    public static SKBitmap? Render(RenderContext ctx, WindowDef win, int page = 0)
     {
         if (win == Inventory.Window) return Inventory.Render(ctx);
         if (win == ClientBars.Effects) return ClientBars.RenderEffects(ctx);
         int bar = ClientBars.Quickbars.ToList().IndexOf(win);
-        return bar < 0 ? null : ClientBars.RenderQuickbar(ctx, bar);
+        return bar < 0 ? null : ClientBars.RenderQuickbar(ctx, bar, page);
     }
 }

@@ -122,4 +122,36 @@ public class SimulationTests
         Assert.Equal(0, bar.GetPixel(33 + 33, 25).Alpha);
         Assert.Equal(32 * Data.Effects.Count, effects!.Width);
     }
+
+    [Fact]
+    public void TheArrowsOfAQuickbar_TurnItsPages()
+    {
+        var pkg = PackageLoader.Load(new Dictionary<string, byte[]> { ["a.xml"] = Encoding.UTF8.GetBytes("<Interface/>") });
+        var win = ClientWindows.Find(pkg, "quickbar")!;
+        Assert.Equal((-1, 1, 0, 0), (ClientBars.PageStep(win, 6, 25), ClientBars.PageStep(win, 25, 25),
+            ClientBars.PageStep(win, 25, 4), ClientBars.PageStep(win, 50, 25)));
+        Assert.Equal(0, ClientBars.PageStep(ClientBars.Effects, 25, 25));
+
+        using var ctx = new RenderContext(pkg);
+        byte Fifth(int page)
+        {
+            using var bmp = ClientWindows.Render(ctx, win, page)!;
+            return bmp.GetPixel(33 + 4 * 34 + 16, 25).Alpha;
+        }
+        // The fifth slot is taken on the first page only.
+        Assert.True(Fifth(0) > 0);
+        Assert.Equal((0, 0), (Fifth(1), Fifth(ClientBars.Pages - 1)));
+    }
+
+    [Theory]
+    [InlineData("Bonuses", "bonuses")]
+    [InlineData("Realm", "realm")]
+    [InlineData("Relic", "relic")]
+    [InlineData("ToggleBonuses", null)]
+    public void ThreeCommands_PrintIntoTheInfoWindow(string ev, string? command)
+    {
+        var button = new System.Xml.Linq.XElement("ButtonDef", new System.Xml.Linq.XElement("OnClickEvent", ev));
+        Assert.Equal(command, DaocUiForge.Core.Model.WindowEvents.InfoCommand(button));
+        if (command is "realm" or "relic") Assert.Contains("status", Data.With(texts: new Dictionary<string, string> { ["x"] = "y" }).Infos[command][0]);
+    }
 }

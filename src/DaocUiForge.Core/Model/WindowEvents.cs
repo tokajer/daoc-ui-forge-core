@@ -83,6 +83,13 @@ public static class WindowEvents
         return own && !ev.StartsWith("Toggle", StringComparison.OrdinalIgnoreCase) ? null : target;
     }
 
+    /// <summary>
+    /// The command behind a button that prints into the info window, or null. Each takes
+    /// the place of what stands there; none of them closes the window.
+    /// </summary>
+    public static string? InfoCommand(XElement def) =>
+        XmlEdit.EventOf(def).ToLowerInvariant() is "bonuses" or "realm" or "relic" ? XmlEdit.EventOf(def).ToLowerInvariant() : null;
+
     /// <summary>The window an event shows or hides, or null.</summary>
     public static WindowDef? Target(Package pkg, string ev) =>
         Target(pkg, new XElement("ButtonDef", new XElement("OnClickEvent",
