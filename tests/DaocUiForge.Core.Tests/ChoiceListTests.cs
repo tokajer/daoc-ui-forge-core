@@ -174,6 +174,8 @@ public class ChoiceListTests
         Assert.True(list.Count > 20, $"only {list.Count} events");
         Assert.Equal("", list[0].Value);
         Assert.Contains(list, c => c.Hint.Length > 0);
+        // Not in DAoCEd's table, but the client has it.
+        Assert.Contains(list, c => c.Value == "ToggleMount");
     }
 
     /// <summary>
