@@ -43,6 +43,11 @@ public sealed class FontProvider : IDisposable
         while (start > 0 && char.IsAsciiDigit(key[start - 1])) start--;
         double height = start < end && int.TryParse(key.AsSpan(start, end - start), out var n) ? n : 11;
 
+        // The client's own texts use fonts no package declares.
+        string game = $"fonts/{key[..start]}.ttf";
+        if (start > 0 && GameFolder.Find(_pkg, game) is not null)
+            return new FontRef { File = game, Height = height };
+
         // An unknown name still gets a typeface of the package, not a system font:
         // the UI's own font is the closest thing to what the game shows.
         bool bold = key.Contains("bold", StringComparison.OrdinalIgnoreCase);

@@ -65,11 +65,11 @@ public static class SampleData
 
         // 1) Real values from the original editor (exact spelling first)
         foreach (var table in new[] { data.Texts, data.Current })
-            if (table.TryGetValue(adapter, out var exact)) return Clip(exact, maxChars);
+            if (table.TryGetValue(adapter, out var exact)) return Clip(Expand(exact, data), maxChars);
         foreach (var table in new[] { data.Texts, data.Current })
             foreach (var kv in table)
                 if (string.Equals(kv.Key, a, StringComparison.OrdinalIgnoreCase))
-                    return Clip(kv.Value, maxChars);
+                    return Clip(Expand(kv.Value, data), maxChars);
 
         // 2) Rules, specific before general
         foreach (var (re, value) in Rules)
@@ -81,6 +81,20 @@ public static class SampleData
         string words = baseName.Replace('_', ' ').Trim();
         return Clip(words.Length > 0 ? char.ToUpperInvariant(words[0]) + words[1..] : "—", maxChars);
     }
+
+    /// <summary>
+    /// Put the values of other adapters in for <c>{adapter}</c>, so that a list
+    /// made of several stays in step with each of them. A number is preferred: the
+    /// rank is "5" there, where its own text says "R5L6". The depth ends a value
+    /// that names itself, which a test value typed by hand can do.
+    /// </summary>
+    public static string Expand(string text, ReferenceData data, int depth = 4) =>
+        depth > 0 && text.Contains('{')
+            ? Placeholder.Replace(text, m => data.Current.TryGetValue(m.Groups[1].Value, out var number) ? number
+                : data.Texts.TryGetValue(m.Groups[1].Value, out var other) ? Expand(other, data, depth - 1) : m.Value)
+            : text;
+
+    private static readonly Regex Placeholder = new(@"\{(\w+)\}", RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     private static string Clip(string s, int maxChars) =>
         maxChars > 0 && s.Length > maxChars ? s[..maxChars] : s;

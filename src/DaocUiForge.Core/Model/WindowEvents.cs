@@ -57,10 +57,29 @@ public static class WindowEvents
 
         if (Aliases.TryGetValue(key, out string? alias)) key = alias;
         var target = pkg.Windows.FirstOrDefault(w => Normalize(w.Id) == key);
+        if (key == "statsinventory" && Render.Inventory.Available(pkg)) target ??= Render.Inventory.Window;
 
         // "Train" inside the train window trains; it does not close it.
         bool own = target is not null && ReferenceEquals(target.Node, def.Parent);
         return own && !ev.StartsWith("Toggle", StringComparison.OrdinalIgnoreCase) ? null : target;
+    }
+
+    /// <summary>One of the pages of the war map, of which only one is open.</summary>
+    public static bool IsWarMap(string windowId) => Reference.ClientData.IsWarMap(windowId);
+
+    /// <summary>
+    /// The page a realm button of the war map leads to: Hibernia, Midgard,
+    /// Albion and Agramon by control id. Null for every other element.
+    /// </summary>
+    public static WindowDef? WarMapPage(Package pkg, XElement def)
+    {
+        if (def.Name.LocalName != "CheckBoxDef" || !IsWarMap(Xml.NameOf(def.Parent))) return null;
+        string? page = Xml.Tx(def, "ControlId") switch
+        {
+            "2000" => "realmwarhib", "2001" => "realmwarmid", "2002" => "realmwaralb", "2003" => "realmwaragramon",
+            _ => null,
+        };
+        return page is null ? null : pkg.Windows.FirstOrDefault(w => Normalize(w.Id) == page);
     }
 
     /// <summary>One of the pages below the character index, of which only one is open.</summary>

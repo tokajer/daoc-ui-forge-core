@@ -1,5 +1,6 @@
 using System.Xml.Linq;
 using DaocUiForge.Core.Model;
+using DaocUiForge.Core.Reference;
 using SkiaSharp;
 using static DaocUiForge.Core.Render.RenderMath;
 
@@ -85,6 +86,7 @@ public static partial class ElementRenderer
 
         s.Align = Xml.Sub(def, "Alignment");
         double left = pos.X, top = pos.Y;
+        if (ctx.Extended) top += FourthQuickbar.Shift(def);
 
         /* A TabsDef lands at TWICE its <Position> — the client lays the tab
            buttons and the control area out from the control's own position a
@@ -144,6 +146,8 @@ public static partial class ElementRenderer
             else if (def.Name.LocalName == "ChatControlDef") s.H = Math.Max(0, winH - pos.Y - 24);
         }
 
+        var spot = PlaceByClient(s);
+
         // Read display text WITHOUT trimming: in DAoC packages leading
         // spaces are alignment, not an accident (see Xml.TxDisplay).
         s.Text = FirstDisplay(def, "Data", "Label", "Text");
@@ -193,6 +197,8 @@ public static partial class ElementRenderer
                 top = JsRound((winH - s.H) / 2);
             }
         }
+
+        if (spot is { } at) (left, top) = (at.X - s.W / 2, at.Y - s.H / 2);
 
         float bx = (float)JsRound(left), by = (float)JsRound(top);
 
@@ -318,6 +324,41 @@ public static partial class ElementRenderer
             default: return false;
         }
     }
+
+    /// <summary>
+    /// Symbols the client puts on a map while it runs. They all declare the
+    /// position 0,0. Returns the centre of one that has a fixed place; those
+    /// without one are hidden.
+    /// </summary>
+    private static SKPoint? PlaceByClient(ElState s)
+    {
+        string window = s.Ctx.WindowId, id = Xml.Tx(s.Def, "ControlId");
+
+        if (window.Equals("map_window", StringComparison.OrdinalIgnoreCase))
+        {
+            // Quest marks, the group, and the area list of a zone without areas.
+            if (id is "1050" or "1051" or "1002" || (id.Length == 4 && id.StartsWith("110"))) s.Hidden = true;
+            if (id != "1004") return null;
+            var map = s.Def.Parent!.Elements("DynamicImageDef").FirstOrDefault();
+            return MapBox(map) is { } box ? new SKPoint(box.MidX, box.MidY) : null;
+        }
+
+        if (!ClientData.IsWarMap(window) || !ClientData.IsWarMapSymbol(id)) return null;
+        var spot = ClientData.WarMapSpot(window, id);
+        var tile = spot is null ? null : s.Def.Parent!.Elements("ImageAreaDef")
+            .FirstOrDefault(e => Xml.Tx(e, "ControlId") == spot.Tile);
+        if (tile is null)
+        {
+            s.Hidden = true;
+            return null;
+        }
+        s.Level = spot!.Level;
+        var origin = Pt(tile, "Position") ?? default;
+        return new SKPoint(origin.X + (float)spot.X, origin.Y + (float)spot.Y);
+    }
+
+    private static SKRect? MapBox(XElement? map) =>
+        Pt(map, "Position") is { } p && Pt(map, "Dimensions") is { } d ? SKRect.Create(p.X, p.Y, d.X, d.Y) : null;
 
     // --- shared helpers ----------------------------------------------
 
@@ -478,7 +519,8 @@ public static partial class ElementRenderer
             get
             {
                 bool hot = ReferenceEquals(Opt.Hovered, Def);
-                bool down = (hot && Opt.MouseDown) || Opt.Checked.Contains(Def);
+                bool down = (hot && Opt.MouseDown) 
+                    || Opt.Checked.Contains(Def) != (Opt.ShowSampleData && ClientData.IsTicked(Def));
                 return down ? hot && !Opt.MouseDown ? "PressedHighlit" : "Pressed"
                     : hot ? "NormalHighlit" : "Normal";
             }
@@ -518,6 +560,9 @@ public static partial class ElementRenderer
         /// other.
         /// </summary>
         public bool ShowedSubstitute { get; set; }
+
+        /// <summary>The sprite level the client sets, null when the adapter decides.</summary>
+        public int? Level { get; set; }
 
         /// <summary>display:none — only for effect icons without a matching state.</summary>
         public bool Hidden { get; set; }

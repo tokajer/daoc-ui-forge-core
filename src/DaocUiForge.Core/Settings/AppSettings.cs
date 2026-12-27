@@ -127,7 +127,7 @@ public sealed class AppSettings
     /// that resets on every start is a width nobody drags twice. Not in the
     /// settings dialog: it is set by dragging, not by typing.
     /// </summary>
-    public int ListPaneWidth { get; set; } = 270;
+    public int ListPaneWidth { get; set; } = 310;
 
     public const int MinListPaneWidth = 170;
 

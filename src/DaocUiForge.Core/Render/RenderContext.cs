@@ -65,6 +65,9 @@ public sealed class RenderContext : IDisposable
     /// </summary>
     internal string WindowId { get; set; } = "";
 
+    /// <summary>Is the window being drawn extended by <see cref="Render.FourthQuickbar"/>?</summary>
+    internal bool Extended { get; set; }
+
     /// <summary>
     /// Tabs of the window being drawn; empty when it has none. Filled while
     /// drawing a &lt;TabsDef&gt;. Public because the app builds the tab row

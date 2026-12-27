@@ -32,16 +32,28 @@ public sealed class ReferenceData
     /// <summary>Chat buffers by BufferName: "chat", "system".</summary>
     public IReadOnlyDictionary<string, IReadOnlyList<string>> Buffers { get; }
 
+    /// <summary>
+    /// Where the columns of a list start, by adapter, relative to its first one.
+    /// The client gets them with the rows.
+    /// </summary>
+    public IReadOnlyDictionary<string, int[]> Columns { get; }
+
+    /// <summary>The column captions of a list, by adapter, each with its place.</summary>
+    public IReadOnlyDictionary<string, (string Caption, int X)[]> Headers { get; }
+
     private ReferenceData(
         IReadOnlyDictionary<string, string> current,
         IReadOnlyDictionary<string, string> max,
         IReadOnlyDictionary<string, string> texts,
         IReadOnlyDictionary<string, string> colors,
         IReadOnlyDictionary<string, string> events,
-        IReadOnlyDictionary<string, IReadOnlyList<string>> buffers)
+        IReadOnlyDictionary<string, IReadOnlyList<string>> buffers,
+        IReadOnlyDictionary<string, int[]> columns,
+        IReadOnlyDictionary<string, (string, int)[]> headers)
     {
         Current = current; Max = max; Texts = texts;
         Colors = colors; Events = events; Buffers = buffers;
+        Columns = columns; Headers = headers;
     }
 
     /// <summary>
@@ -64,7 +76,7 @@ public sealed class ReferenceData
 
         return new ReferenceData(
             Merge(Current, current), Merge(Max, max), Merge(Texts, texts),
-            Colors, Events, Buffers);
+            Colors, Events, Buffers, Columns, Headers);
     }
 
     private static IReadOnlyDictionary<string, string> Merge(
@@ -113,11 +125,29 @@ public sealed class ReferenceData
         // The sample texts carry escapes: "\\n" for a line break, "\\!" for "!".
         var texts = (a.GetValueOrDefault("t") ?? new()).ToDictionary(
             kv => kv.Key, kv => kv.Value.Replace("\\n", "\n").Replace("\\!", "!"));
+        var current = a.GetValueOrDefault("s") ?? new();
+
+        // demo.json is one character as the game shows it, and goes over the
+        // values of the original editor.
+        var demo = Read<Demo>("demo.json");
+        foreach (var (k, v) in demo.s) { current[k] = v; if (!demo.t.ContainsKey(k)) texts.Remove(k); }
+        foreach (var (k, v) in demo.t) texts[k] = v;
+        foreach (var (k, v) in demo.colors) colors[k] = v;
 
         return new ReferenceData(
-            a.GetValueOrDefault("s") ?? new(),
+            current,
             a.GetValueOrDefault("m") ?? new(),
             texts,
-            colors, events, buffers);
+            colors, events, buffers,
+            demo.columns,
+            demo.headers.ToDictionary(kv => kv.Key,
+                kv => kv.Value.Select(h => (h[0].GetString()!, h[1].GetInt32())).ToArray()));
     }
+
+    /// <summary>
+    /// The shape of demo.json. A list is a text: one line per row, tabs between the
+    /// columns. <c>{adapter}</c> inside a text stands for that adapter's value.
+    /// </summary>
+    private sealed record Demo(Dictionary<string, string> s, Dictionary<string, string> t, Dictionary<string, string> colors,
+        Dictionary<string, int[]> columns, Dictionary<string, JsonElement[][]> headers);
 }

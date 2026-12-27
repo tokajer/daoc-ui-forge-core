@@ -1,4 +1,5 @@
 using DaocUiForge.Core.Model;
+using DaocUiForge.Core.Reference;
 using SkiaSharp;
 using static DaocUiForge.Core.Render.RenderMath;
 
@@ -20,7 +21,13 @@ public static partial class ElementRenderer
 
         if (s.Tag != "InvisibleButtonDef")
         {
+            // The colour fields of the chat settings are one white button, tinted.
+            string tint = Xml.Tx(s.Def, "ColorAdapter");
+            using var paint = tint.Length > 0 && RefColor(s.Ctx.Reference.Colors, tint) is { } hex && TryHex(hex, out var col0)
+                ? new SKPaint { ColorFilter = SKColorFilter.CreateBlendMode(col0, SKBlendMode.Modulate) } : null;
+            if (paint is not null) c.SaveLayer(paint);
             s.Drew |= NineSlice.DrawArea(c, s.Tex, tpl, s.W, s.H, s.ButtonState);
+            if (paint is not null) c.Restore();
         }
         else
         {
@@ -219,6 +226,14 @@ public static partial class ElementRenderer
             s.ShowedSubstitute = true;
         }
         s.Drew |= drewBody;
+
+        if (s.Opt.ShowSampleData && ClientData.ChoicesOf(s.Def, s.Opt.MapRegion) is { } choices)
+        {
+            var font = Xml.Sub(labT, "Font");
+            int picked = s.Opt.Picked.GetValueOrDefault(s.Def, choices.Default);
+            TextDrawer.Draw(c, s.Fonts, Xml.NameOf(font), choices.Items[Math.Min(picked, choices.Items.Count - 1)],
+                s.Box, ColorOf(font, "ColorNormal", TextDefault), HAlign.Center, VAlign.Center);
+        }
 
         if (dwnT is null) return;
         var dsz = Pt(dwnT, "Size");

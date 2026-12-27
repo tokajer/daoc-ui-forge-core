@@ -75,6 +75,7 @@ public static class ScreenLayout
 
         var windows = new Dictionary<string, WindowDef>(StringComparer.Ordinal);
         foreach (var w in pkg.Windows) windows.TryAdd(WindowEvents.Normalize(w.Id), w);
+        if (Inventory.Available(pkg)) windows.TryAdd("statsinventory", Inventory.Window);
 
         var places = new List<Place>();
         void Add(string key, int x, int y, bool open, (int W, int H)? size)

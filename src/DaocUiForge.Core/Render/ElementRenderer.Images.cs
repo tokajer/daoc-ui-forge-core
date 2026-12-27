@@ -1,4 +1,5 @@
 using DaocUiForge.Core.Model;
+using DaocUiForge.Core.Reference;
 using SkiaSharp;
 using static DaocUiForge.Core.Render.RenderMath;
 
@@ -119,6 +120,13 @@ public static partial class ElementRenderer
             if (s.W == 0) s.W = dim?.X ?? 0;
             if (s.H == 0) s.H = dim?.Y ?? 0;
             double w = s.W != 0 ? s.W : 16, h = s.H != 0 ? s.H : 16;
+            if (ZoneMap(s) is { } map)
+            {
+                using var smooth = new SKPaint { FilterQuality = SKFilterQuality.Medium };
+                c.DrawBitmap(map, new SKRect(0, 0, (float)w, (float)h), smooth);
+                s.Drew = true;
+                return;
+            }
             s.Drew |= s.Tex.Draw(c, ownTex, tc.X, tc.Y, (float)w, (float)h,
                 new SKRect(0, 0, (float)w, (float)h));
             return;
@@ -129,6 +137,19 @@ public static partial class ElementRenderer
         if (s.W == 0 && size is not null) s.W = size.Value.X;
         if (s.H == 0 && size is not null) s.H = size.Value.Y;
         s.Drew |= NineSlice.DrawArea(c, s.Tex, tpl, s.W, s.H);
+    }
+
+    /// <summary>
+    /// The picture of the zone chosen in the map window, from the package's or the
+    /// game's <c>maps</c> folder. The XML only names the stand-in for "no map".
+    /// </summary>
+    private static SKBitmap? ZoneMap(ElState s)
+    {
+        if (!s.Ctx.WindowId.Equals("map_window", StringComparison.OrdinalIgnoreCase)) return null;
+        var list = s.Def.Parent!.Elements("ComboBoxDef").FirstOrDefault(e => Xml.Tx(e, "ControlId") == "1001");
+        int picked = list is null ? 0 : s.Opt.Picked.GetValueOrDefault(list);
+        var maps = ClientData.MapsOf(s.Opt.MapRegion);
+        return s.Tex.Load($"maps/{maps[Math.Min(picked, maps.Count - 1)].Picture}.dds");
     }
 
     /// <summary>
@@ -261,6 +282,7 @@ public static partial class ElementRenderer
     /// </summary>
     private static int ChooseLevel(ElState s, int forceLevel, int levels)
     {
+        if (s.Level is { } set) return Math.Min(set, levels - 1);
         if (forceLevel > 0) return Math.Min(forceLevel, levels - 1);
 
         string adName = SampleData.AdapterOf(s.Def);

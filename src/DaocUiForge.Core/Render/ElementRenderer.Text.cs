@@ -1,5 +1,6 @@
 using System.Xml.Linq;
 using DaocUiForge.Core.Model;
+using DaocUiForge.Core.Reference;
 using SkiaSharp;
 using static DaocUiForge.Core.Render.RenderMath;
 
@@ -63,34 +64,24 @@ public static partial class ElementRenderer
            the value instead of <Data> (custom7 shows the member name, not its
            <Data>group0</Data>). */
         string adapter = SampleData.AdapterOf(s.Def);
-        if (shown.Length > 0 && adapter.Length > 0 && s.Opt.ShowSampleData)
+        bool scalar = s.Tag == "ScalarLabelDef";
+        if (s.Opt.ShowSampleData && adapter.Length > 0)
         {
-            // A scalar shows the number: realm_rank is "10" among the current
-            // values but "R10L9" among the texts, which SampleData prefers.
-            string? value = s.Tag == "ScalarLabelDef"
-                            && s.Ctx.Reference.Current.TryGetValue(adapter, out var scalar)
-                ? scalar
-                : SampleData.For(adapter, 0, s.Ctx.Reference);
-            if (!string.IsNullOrEmpty(value))
+            // A scalar shows the number: realm_rank is "5" among the current
+            // values but "R5L6" among the texts, which SampleData prefers.
+            string? value = scalar && s.Ctx.Reference.Current.TryGetValue(adapter, out var number)
+                ? number : SampleData.For(adapter, 0, s.Ctx.Reference);
+            if (value is not null)
             {
-                shown = s.Tag == "ScalarLabelDef" ? shown + value : value;
+                shown = scalar ? shown + value : value;
                 int max = (int)Num(Xml.Tx(s.Def, "MaxCharacters"));
                 if (max > 0 && shown.Length > max) shown = shown[..max];
-                fromSample = true;
-            }
-        }
-
-        if (shown.Length == 0)
-        {
-            string ad = SampleData.AdapterOf(s.Def);
-            if (s.Opt.ShowSampleData && ad.Length > 0)
-            {
-                shown = SampleData.For(ad, (int)Num(Xml.Tx(s.Def, "MaxCharacters")),
-                    s.Ctx.Reference) ?? "";
                 fromSample = shown.Length > 0;
             }
-            else if (s.Tag == "ScalarLabelDef") shown = "0";
         }
+        else if (s.Opt.ShowSampleData && ClientData.LabelOf(s.Def) is { } written) shown = written;
+
+        if (shown.Length == 0 && scalar) shown = "0";
 
         float px = s.Fonts.SizePx(s.FontName);
 
@@ -237,6 +228,8 @@ public static partial class ElementRenderer
         double lp = Num(Xml.Tx(tpl, "LinePadding"), 1);
         double cp = Num(Xml.Tx(tpl, "CellPadding"));
         var tf = Xml.Sub(tpl, "TextFont");
+        // An empty name is a list of icons without text, as for the pulsing spells.
+        bool named = s.FontName.Length > 0 || Xml.Sub(tf, "Name") is null || Xml.NameOf(tf).Length > 0;
         string fn = s.FontName.Length > 0 ? s.FontName : Xml.NameOf(tf, "TokaFontRegular10");
         var col = ColorOf(tf, "ColorNormal", TextDefault);
         // The packages keep the offsets inside <TextFont>.
@@ -276,7 +269,13 @@ public static partial class ElementRenderer
         double c2w = Num(Xml.Tx(s.Def, "Column2Width"), double.NaN);
         bool hasCols = s.Tag == "TreeControlDef" && !double.IsNaN(c1o) && !double.IsNaN(c1w);
 
-        for (int r = 0; r < Math.Min(rows, 6); r++)
+        string list = SampleData.AdapterOf(s.Def);
+        string[]? lines = s.Ctx.Reference.Texts.ContainsKey(list)
+            ? SampleData.For(list, 0, s.Ctx.Reference)!.Split('\n') : null;
+        if (lines is [""]) lines = Array.Empty<string>();
+        int[] starts = s.Ctx.Reference.Columns.GetValueOrDefault(list) ?? new[] { 0 };
+
+        for (int r = 0; r < Math.Min(rows, lines?.Length ?? 6); r++)
         {
             double y = top + r * rowH;
 
@@ -309,7 +308,7 @@ public static partial class ElementRenderer
 
             void Cell(double left, double width, string text)
             {
-                if (width <= 0) return;
+                if (width <= 0 || !named) return;
                 var box = new SKRect((float)left, (float)y,
                     (float)(left + width), (float)(y + rowH - lp));
                 c.Save();
@@ -318,17 +317,20 @@ public static partial class ElementRenderer
                 c.Restore();
             }
 
+            string[] cells = lines?[r].Split('\t') ?? new[] { "Entry " + (r + 1), "Value " + (r + 1) };
+
             if (hasCols)
             {
                 // column 2 ends at the list edge at the latest (minus the scroll bar)
-                Cell(c1o, Math.Min(c1w, Math.Max(0, s.W - c1o - sb)), "Entry " + (r + 1));
-                if (!double.IsNaN(c2o) && !double.IsNaN(c2w) && c2o < s.W - sb)
-                    Cell(c2o, Math.Min(c2w, Math.Max(0, s.W - c2o - sb)), "Value " + (r + 1));
+                Cell(c1o, Math.Min(c1w, Math.Max(0, s.W - c1o - sb)), cells[0]);
+                if (cells.Length > 1 && !double.IsNaN(c2o) && !double.IsNaN(c2w) && c2o < s.W - sb)
+                    Cell(c2o, Math.Min(c2w, Math.Max(0, s.W - c2o - sb)), cells[1]);
             }
             else
             {
                 double indent = cp + (iw > 0 ? iw + 2 : 0) + tlo;
-                Cell(indent, Math.Max(0, s.W - indent - sb), "Entry " + (r + 1));
+                for (int i = 0; i < Math.Min(cells.Length, starts.Length); i++)
+                    Cell(indent + starts[i], Math.Max(0, s.W - indent - starts[i] - sb), cells[i]);
             }
         }
 
@@ -416,6 +418,8 @@ public static partial class ElementRenderer
         double to = Num(Xml.Tx(tpl, "HeaderTopOffset"), 2);
         double avail = s.W - lo - ro;
         if (avail <= 0 || headH - to <= 0) return;
+        var captions = s.Opt.ShowSampleData && s.Ctx.Reference.Headers.TryGetValue(SampleData.AdapterOf(s.Def), out var known)
+            && known.Length == heads.Count ? known : null;
         double colW = avail / heads.Count;
 
         for (int i = 0; i < heads.Count; i++)
@@ -434,8 +438,10 @@ public static partial class ElementRenderer
             var isz = Pt(Xml.Sub(ht, "Texture"), "Size");
             double iw = isz?.X ?? 0, ih = isz?.Y ?? 0;
 
-            var cell = new SKRect((float)(lo + i * colW), (float)to,
-                (float)(lo + (i + 1) * colW), (float)headH);
+            var cell = captions is null
+                ? new SKRect((float)(lo + i * colW), (float)to, (float)(lo + (i + 1) * colW), (float)headH)
+                : new SKRect(captions[i].X, (float)to,
+                    i + 1 < captions.Length ? captions[i + 1].X : (float)(s.W - ro), (float)headH);
             c.Save();
             c.ClipRect(cell);
             c.Translate(cell.Left, cell.Top);
@@ -454,7 +460,7 @@ public static partial class ElementRenderer
                 var box = new SKRect(0, (float)ih, cell.Width, (float)(headH - to));
                 if (box.Height > 0)
                     TextDrawer.Draw(c, s.Fonts, Xml.NameOf(tf, "TokaFontBold10"),
-                        HeaderCaption(name), box,
+                        captions?[i].Caption ?? HeaderCaption(name), box,
                         ColorOf(tf, "ColorNormal", TextDefault),
                         HAlign.Start, VAlign.Top);
             }
@@ -544,8 +550,9 @@ public static partial class ElementRenderer
             {
                 c.Save();
                 c.ClipRect(box);
-                TextDrawer.Draw(c, s.Fonts, fn, TextDrawer.Wrap(s.Fonts, fn, raw, box.Width),
-                    box, col, HAlign.Start, VAlign.Top);
+                string wrapped = TextDrawer.Wrap(s.Fonts, fn, raw, box.Width);
+                if (Flag(s.Def, "HasHotspots")) Hotspots(c, s, fn, wrapped, box, col, ColorOf(taF, "ColorActive", col));
+                else TextDrawer.Draw(c, s.Fonts, fn, wrapped, box, col, HAlign.Start, VAlign.Top);
                 c.Restore();
             }
         }
@@ -556,6 +563,37 @@ public static partial class ElementRenderer
             TextDrawer.Draw(c, s.Fonts, fn, TextDrawer.Wrap(s.Fonts, fn, s.Text, box.Width),
                 box, col, HAlign.Start, VAlign.Top);
             c.Restore();
+        }
+    }
+
+    /// <summary>
+    /// Without a delineator the client makes every [word] clickable and draws it in
+    /// &lt;ColorActive&gt;, brackets included, also across a line break.
+    /// </summary>
+    private static void Hotspots(SKCanvas c, ElState s, string font, string text, SKRect box,
+        SKColor normal, SKColor active)
+    {
+        float advance = TextDrawer.ClientLineHeight(s.Fonts, font);
+        bool open = false;
+        string[] lines = text.Split('\n');
+        for (int i = 0; i < lines.Length; i++)
+        {
+            int from = 0;
+            while (from < lines[i].Length)
+            {
+                int cut = lines[i].IndexOf(open ? ']' : '[', from);
+                int to = cut < 0 ? lines[i].Length : open ? cut + 1 : cut;
+                if (to > from)
+                {
+                    float x = box.Left + TextDrawer.ClientWidth(s.Fonts, font, lines[i][..from]);
+                    float y = box.Top + i * advance, width = TextDrawer.ClientWidth(s.Fonts, font, lines[i][from..to]);
+                    TextDrawer.Draw(c, s.Fonts, font, lines[i][from..to],
+                        new SKRect(x, y, x + width, y + advance), open ? active : normal, HAlign.Start, VAlign.Top);
+                }
+                if (cut < 0) break;
+                open = !open;
+                from = to;
+            }
         }
     }
 

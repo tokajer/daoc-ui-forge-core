@@ -34,7 +34,7 @@ public class AppSettingsTests : IDisposable
         Assert.Equal(100, s.Zoom);
         Assert.True(s.WarnBeforeDeleting);
         Assert.Null(s.StageColor);       // null keeps the gradient of the original
-        Assert.Equal(270, s.ListPaneWidth);
+        Assert.Equal(310, s.ListPaneWidth);
         Assert.Equal(280, s.InspectorPaneWidth);
     }
 

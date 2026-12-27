@@ -58,8 +58,17 @@ public sealed class RenderOptions
     /// <summary>Is the mouse button held on <see cref="Hovered"/>?</summary>
     public bool MouseDown { get; set; }
 
-    /// <summary>Check boxes that are ticked.</summary>
+    /// <summary>Check boxes that were clicked: ticked, or cleared where the client ticks them itself.</summary>
     public HashSet<XElement> Checked { get; } = new();
+
+    /// <summary>Show the switch for a fourth quickbar the Eden client adds, see <see cref="Render.FourthQuickbar"/>.</summary>
+    public bool FourthQuickbar { get; set; }
+
+    /// <summary>What was picked in a combo box, by its index. Without an entry the client's default.</summary>
+    public Dictionary<XElement, int> Picked { get; } = new();
+
+    /// <summary>The region whose zones the map window lists: 1 Albion, 100 Midgard, 200 Hibernia.</summary>
+    public int MapRegion { get; set; } = 1;
 }
 
 /// <summary>One tab of a window (&lt;TabsDef&gt;&lt;Tab&gt;).</summary>
@@ -87,7 +96,7 @@ public sealed class RenderedElement
     /// Right edge of what is on screen. Differs from <see cref="Bounds"/> where
     /// the declared box says nothing about the pixels.
     /// </summary>
-    internal float PaintedRight { get; set; }
+    public float PaintedRight { get; internal set; }
 
     /// <summary>The buttons of a &lt;TabsDef&gt;, relative to <see cref="Bounds"/>.</summary>
     public IReadOnlyList<(string Id, SKRect Cell)> TabCells { get; internal set; } =

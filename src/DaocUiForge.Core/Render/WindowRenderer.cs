@@ -96,6 +96,13 @@ public static class WindowRenderer
             .Where(e => e.Name.LocalName.EndsWith("Def", StringComparison.Ordinal))
             .ToList();
 
+        ctx.Extended = ctx.Options.FourthQuickbar && FourthQuickbar.Fits(node);
+        if (ctx.Extended)
+        {
+            declH += FourthQuickbar.Added;
+            kids.Add(FourthQuickbar.SwitchFor(node));
+        }
+
         var tabMap = CollectTabs(ctx, node, kids);
 
         /* Content extent — has to come before drawing (see above). Some
@@ -243,6 +250,7 @@ public static class WindowRenderer
                     var b = el.Bounds;
                     el.Bounds = new SKRect(b.Left + padL, b.Top + padT,
                         b.Right + padL, b.Bottom + padT);
+                    el.PaintedRight += padL;
                 }
 
             // The guide goes above the elements (z-index:1 in the original).
