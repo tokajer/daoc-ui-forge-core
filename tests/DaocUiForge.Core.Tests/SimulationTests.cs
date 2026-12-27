@@ -19,7 +19,7 @@ public class SimulationTests
         Assert.Contains(Data.Effects, e => e.Seconds > 0);
         Assert.Equal((-20, 50, 57, 0), (Data.BuffOf("stats_strength"), Data.BuffOf("stats_constitution"),
             Data.BuffOf("stats_dexterity"), Data.BuffOf("stats_piety")));
-        Assert.Equal(3, Data.Quickbars.Count);
+        Assert.Equal(4, Data.Quickbars.Count);
     }
 
     [Fact]
@@ -109,8 +109,10 @@ public class SimulationTests
     {
         var pkg = PackageLoader.Load(new Dictionary<string, byte[]> { ["a.xml"] = Encoding.UTF8.GetBytes("<Interface/>") });
         var places = DaocUiForge.Core.Model.ScreenLayout.Default(pkg, 1920, 1080);
-        Assert.Equal(new[] { "quickbar", "quickbar2", "quickbar3", "spelleffect" }, places.Select(p => p.WindowId));
-        Assert.All(places, p => Assert.True(p.Open));
+        Assert.Equal(new[] { "quickbar", "quickbar2", "quickbar3", "quickbar4", "spelleffect" }, places.Select(p => p.WindowId));
+        // The fourth belongs to Eden and is there on request.
+        Assert.All(places, p => Assert.Equal(p.WindowId != "quickbar4", p.Open));
+        Assert.Equal(places[2].Y + 50, places[3].Y);
 
         using var ctx = new RenderContext(pkg);
         using var bar = ClientWindows.Render(ctx, ClientWindows.Find(pkg, "quickbar")!);

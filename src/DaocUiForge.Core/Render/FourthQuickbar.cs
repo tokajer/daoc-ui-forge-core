@@ -64,6 +64,17 @@ public static class FourthQuickbar
         kids.AddRange(Extra.GetValue(window, _ => new XElement(Controls)).Elements().Skip(1));
     }
 
+    /// <summary>The check boxes of an options window that show and hide a quickbar, with the id of the bar.</summary>
+    public static IEnumerable<(XElement Box, string Bar)> BarSwitches(XElement window)
+    {
+        if (WindowEvents.Normalize(Xml.NameOf(window)) != "options") yield break;
+        var boxes = Fits(window)
+            ? Extra.GetValue(window, _ => new XElement(Controls)).Elements("CheckBoxDef").Skip(1)
+            : Switches.Select(s => Switch(window, s.Id));
+        foreach (var (box, bar) in boxes.Zip(ClientBars.Quickbars))
+            if (box is not null) yield return (box, bar.Id);
+    }
+
     /// <summary>Is this one of the client's own controls, which no file contains?</summary>
     public static bool IsAdded(XElement def) => def.Parent?.Name.LocalName == "Added";
 

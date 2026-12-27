@@ -142,6 +142,9 @@ public sealed class AppSettings
     /// <summary>Does the game view show the properties of what is clicked?</summary>
     public bool ShowGameInspector { get; set; } = true;
 
+    /// <summary>Does the game view start with the fourth quickbar of Eden?</summary>
+    public bool ShowFourthQuickbar { get; set; }
+
     /// <summary>Does a drag in the preview move the element under the mouse, or the whole window?</summary>
     public bool MoveElements { get; set; }
 

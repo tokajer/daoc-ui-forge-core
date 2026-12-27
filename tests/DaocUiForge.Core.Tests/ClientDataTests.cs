@@ -211,6 +211,19 @@ public class ClientDataTests
     }
 
     [Fact]
+    public void TheSwitchesOfTheOptions_BelongToTheirBars()
+    {
+        var four = FourthQuickbar.BarSwitches(Pkg(Options()).Windows[0].Node).ToArray();
+        Assert.Equal(new[] { ("1", "quickbar"), ("2", "quickbar2"), ("3", "quickbar3"), ("4", "quickbar4") },
+            four.Select(s => (Xml.Tx(s.Box, "Data"), s.Bar)));
+
+        // A layout Eden does not extend keeps its own three.
+        var three = FourthQuickbar.BarSwitches(Pkg(Options(height: 620)).Windows[0].Node);
+        Assert.Equal(new[] { ("1017", "quickbar"), ("1018", "quickbar2"), ("1019", "quickbar3") },
+            three.Select(s => (Xml.Tx(s.Box, "ControlId"), s.Bar)));
+    }
+
+    [Fact]
     public void AKeyOfAnotherQuickbar_IsSwapped()
     {
         var options = new RenderOptions { FourthQuickbar = true };

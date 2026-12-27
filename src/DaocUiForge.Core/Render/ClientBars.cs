@@ -6,7 +6,7 @@ using SkiaSharp;
 namespace DaocUiForge.Core.Render;
 
 /// <summary>
-/// The three quickbars and the row of spell effects. The client draws them itself,
+/// The quickbars, the fourth one of Eden included, and the row of spell effects. The client draws them itself,
 /// the quickbars on <c>oldstyle/hbar_horz.bmp</c>, so they belong to no package and
 /// can be looked at in the game view only. Places and colours are measured in the
 /// running client.
@@ -21,7 +21,7 @@ public static class ClientBars
     private const int Icon = 32;
 
     public static IReadOnlyList<WindowDef> Quickbars { get; } =
-        new[] { "quickbar", "quickbar2", "quickbar3" }.Select(id => Create(id, 373, 42)).ToList();
+        new[] { "quickbar", "quickbar2", "quickbar3", "quickbar4" }.Select(id => Create(id, 373, 42)).ToList();
 
     public static WindowDef Effects { get; } = Create("spelleffect", 10 * Icon, Icon);
 
