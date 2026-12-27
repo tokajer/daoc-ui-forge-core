@@ -73,15 +73,17 @@ public static partial class ElementRenderer
                 ? number : SampleData.For(adapter, 0, s.Ctx.Reference);
             if (value is not null)
             {
-                shown = scalar ? shown + value : value;
+                shown = scalar && (value == "0" && Flag(s.Def, "DontDrawWhenZero")
+                    || value == "-1" && Flag(s.Def, "DontDrawWhenNegOne")) ? "" : scalar ? shown + value : value;
                 int max = (int)Num(Xml.Tx(s.Def, "MaxCharacters"));
                 if (max > 0 && shown.Length > max) shown = shown[..max];
                 fromSample = shown.Length > 0;
             }
         }
         else if (s.Opt.ShowSampleData && ClientData.LabelOf(s.Def) is { } written) shown = written;
+        else if (scalar && shown.Length == 0) shown = "0";
 
-        if (shown.Length == 0 && scalar) shown = "0";
+        if (s.W > 0) shown = TextDrawer.Fit(s.Fonts, s.FontName, shown, (float)s.W);
 
         float px = s.Fonts.SizePx(s.FontName);
 
@@ -132,8 +134,8 @@ public static partial class ElementRenderer
             && RefColor(s.Ctx.Reference.Colors, "index_color_" + s.Opt.ChatColors.GetValueOrDefault(id, picked)) is { } tint
             && TryHex(tint, out var kind)) col = kind;
 
-        // Sample values a little paler (opacity:.92 in the original).
-        if (fromSample) col = col.WithAlpha((byte)(col.Alpha * 235 / 255));
+        // Sample values a little paler in the editor (opacity:.92 in the original).
+        if (fromSample && s.Opt.ShowEditorHints) col = col.WithAlpha((byte)(col.Alpha * 235 / 255));
 
         float boxW = s.W != 0 ? (float)s.W : RecordArea.Right;
         float widest = TextDrawer.Draw(c, s.Fonts, s.FontName, shown,

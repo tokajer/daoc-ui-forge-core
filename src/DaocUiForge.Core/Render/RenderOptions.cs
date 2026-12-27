@@ -13,7 +13,7 @@ public sealed class RenderOptions
     /// <summary>Put sample data into empty fields (<c>showDummy</c>).</summary>
     public bool ShowSampleData { get; set; } = true;
 
-    /// <summary>Id of the visible tab; null means the first one there is.</summary>
+    /// <summary>Id of the visible tab; null means the first one there is, empty that none was chosen yet.</summary>
     public string? ActiveTab { get; set; }
 
     /// <summary>

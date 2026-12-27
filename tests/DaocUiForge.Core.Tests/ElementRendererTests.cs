@@ -163,8 +163,7 @@ public class ElementRendererTests
     public void ACentredLabelOfFixedWidth_StaysAtItsPosition()
     {
         // In game the slot names of mount_window stand side by side: their text
-        // is centred inside <Width>, the label itself is not moved. A growing
-        // one is centred in the window (concentration_window's title).
+        // is centred inside <Width>, the label itself is not moved, growing or not.
         static XElement Label(string more) => Def($"""
             <LabelDef><Position><X>17</X><Y>0</Y></Position>
               <Width>64</Width><Height>16</Height><Label>x</Label>
@@ -172,7 +171,19 @@ public class ElementRendererTests
             """);
 
         Assert.Equal(17, Render(Empty(), Label(""), winW: 200)!.Bounds.Left);
-        Assert.Equal(68, Render(Empty(), Label("<GrowWidth>true</GrowWidth>"), winW: 200)!.Bounds.Left);
+        Assert.Equal(17, Render(Empty(), Label("<GrowWidth>true</GrowWidth>"), winW: 200)!.Bounds.Left);
+    }
+
+    [Fact]
+    public void LettersBeyondTheWidthOfALabel_AreLeftOut()
+    {
+        static float Painted(string width) => Render(Empty(), Def($"""
+            <LabelDef><Position><X>0</X><Y>0</Y></Position>{width}<Height>16</Height><Label>HHHHHH</Label></LabelDef>
+            """), winW: 200)!.PaintedRight;
+
+        float all = Painted(""), cut = Painted("<Width>30</Width>");
+        Assert.True(all > 30);
+        Assert.InRange(cut, 1, 31);
     }
 
     [Fact]

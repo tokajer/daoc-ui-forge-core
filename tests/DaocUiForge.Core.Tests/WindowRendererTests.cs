@@ -1,6 +1,7 @@
 using System.Text;
 using DaocUiForge.Core.Ingest;
 using DaocUiForge.Core.Model;
+using DaocUiForge.Core.Reference;
 using DaocUiForge.Core.Render;
 using SkiaSharp;
 using Xunit;
@@ -384,9 +385,102 @@ public class WindowRendererTests
         Assert.Equal(255, shown.Bitmap.GetPixel(99, 0).Red);
         Assert.Equal(0, shown.Bitmap.GetPixel(87, 0).Alpha);
 
+        using var faded = Render(PkgWithTexture(Xml), "w", new RenderOptions { Look = new WindowLook(WindowAlpha: 50) });
+        Assert.InRange(faded.Bitmap.GetPixel(99, 0).Alpha, 126, 129);
+
         using var hidden = Render(PkgWithTexture(Xml), "w", new RenderOptions { ShowChrome = false });
         Assert.True(hidden.CloseBox.IsEmpty);
         Assert.Equal(0, hidden.Bitmap.GetPixel(99, 0).Alpha);
+    }
+
+    [Fact]
+    public void AComboMenu_IsAsTransparentAsItsWindow()
+    {
+        var pkg = PkgWithTexture("<Interface>" + TextureXml + """
+              <MenuTemplate><Name>m</Name><Width>10</Width><Height>30</Height>
+                <Texture><TextureName>tex</TextureName>
+                  <Normal><X>0</X><Y>0</Y></Normal><Highlit><X>0</X><Y>0</Y></Highlit></Texture></MenuTemplate>
+              <ComboBoxTemplate><Name>c</Name><MenuTemplate>m</MenuTemplate></ComboBoxTemplate>
+              <WindowTemplate><Name>map_window</Name>
+                <ComboBoxDef><ControlId>1001</ControlId><TemplateName>c</TemplateName></ComboBoxDef>
+              </WindowTemplate></Interface>
+            """);
+        var combo = pkg.Windows[0].Node.Element("ComboBoxDef")!;
+        using var ctx = new RenderContext(pkg, new RenderOptions { Look = new WindowLook(WindowAlpha: 50) });
+
+        using var faded = Overlays.Menu(ctx, combo, -1)!;
+        Assert.InRange(faded.GetPixel(0, 30).Alpha, 126, 129);
+
+        ctx.Options.Look = null;
+        using var full = Overlays.Menu(ctx, combo, -1)!;
+        Assert.Equal(255, full.GetPixel(0, 30).Alpha);
+    }
+
+    [Fact]
+    public void TheMapPicture_IsNotStretchedToItsDimensions()
+    {
+        string picture = $"maps/{ClientData.MapsOf(1)[0].Picture}.dds";
+        // 512x512 in DXT1, every block red.
+        var dds = new byte[128 + 128 * 128 * 8];
+        "DDS "u8.CopyTo(dds);
+        "DXT1"u8.CopyTo(dds.AsSpan(84));
+        (dds[13], dds[17], dds[80]) = (2, 2, 4);
+        for (int i = 128; i < dds.Length; i += 8) dds[i + 1] = 0xF8;
+        var pkg = Pkg("""
+            <Interface><WindowTemplate><Name>map_window</Name><Width>520</Width><Height>520</Height>
+              <DynamicImageDef><ControlId>1000</ControlId><TextureName>no_map</TextureName>
+                <Dimensions><X>516</X><Y>516</Y></Dimensions></DynamicImageDef>
+            </WindowTemplate></Interface>
+            """, (picture, dds));
+
+        using var r = Render(pkg, "map_window", new RenderOptions { MapRegion = 1, ShowSampleData = true });
+
+        Assert.Equal(255, r.Bitmap.GetPixel(510, 510).Red);
+        Assert.Equal(0, r.Bitmap.GetPixel(514, 514).Alpha);
+    }
+
+    [Fact]
+    public void TheMenuBar_HasNoCloseButton()
+    {
+        using var res = Render(PkgWithTexture("""
+            <Interface>
+              <Texture><Name>tex</Name><File>tex.png</File></Texture>
+              <ButtonTemplate><Name>window_close</Name><Size><X>12</X><Y>14</Y></Size>
+                <Texture><TextureName>tex</TextureName><Normal><X>0</X><Y>0</Y></Normal></Texture>
+              </ButtonTemplate>
+              <WindowTemplate><Name>menu_bar_window</Name><Width>100</Width><Height>40</Height>
+                <CloseButton>true</CloseButton></WindowTemplate>
+            </Interface>
+            """), "menu_bar_window");
+
+        Assert.True(res.CloseBox.IsEmpty);
+    }
+
+    [Theory]
+    [InlineData("w", 100, 17)]
+    [InlineData("w", 200, 68)]
+    [InlineData("concentration", 100, 18)]
+    public void ACentredLabel_IsCentredInTheWindow_OnceThatIsResized(string name, int width, int left)
+    {
+        var pkg = Pkg($"""
+            <Interface><WindowTemplate><Name>{name}</Name><Width>100</Width><Height>40</Height>
+              <LabelDef><Position><X>17</X><Y>0</Y></Position><Width>64</Width><Height>16</Height><Label>x</Label>
+              <Alignment><CenterHorizontally>true</CenterHorizontally></Alignment></LabelDef>
+            </WindowTemplate></Interface>
+            """);
+        using var ctx = new RenderContext(pkg);
+        using var res = WindowRenderer.Render(ctx, pkg.Windows[0], (width, 40));
+
+        Assert.Equal(left, res.Elements[0].Bounds.Left);
+    }
+
+    [Fact]
+    public void WithoutAChosenTab_TheElementsOfAllTabsShow()
+    {
+        using var res = Render(Pkg(TabWindow), "w", new RenderOptions { ActiveTab = "" });
+
+        Assert.Contains("only_one", NamesOf(res));
+        Assert.Contains("only_two", NamesOf(res));
     }
 
     // ---------------------------------------------------------------

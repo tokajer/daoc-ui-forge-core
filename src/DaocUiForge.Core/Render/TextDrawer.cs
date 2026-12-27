@@ -62,7 +62,7 @@ internal static class TextDrawer
             if (width > widest) widest = width;
             float x = hAlign switch
             {
-                HAlign.Center => MathF.Floor(box.Left + (box.Width - width) / 2f),
+                HAlign.Center => MathF.Floor(box.Left + (box.Width - InkWidth(paint, s)) / 2f),
                 HAlign.End => box.Right - width - padRight,
                 _ => box.Left + padLeft,
             };
@@ -94,6 +94,20 @@ internal static class TextDrawer
         return ClientWidth(paint, text);
     }
 
+    /// <summary>
+    /// The client leaves out the letters that do not fit into the width of a label, rather
+    /// than cutting one in half ("Tokahelfe" in custom1_window).
+    /// </summary>
+    public static string Fit(FontProvider fonts, string? fontName, string text, float width)
+    {
+        using var paint = new SKPaint { Typeface = fonts.Typeface(fontName), TextSize = fonts.SizePx(fontName) };
+        return string.Join('\n', text.Split('\n').Select(line =>
+        {
+            while (line.Length > 1 && InkWidth(paint, line) > width) line = line[..^1];
+            return line;
+        }));
+    }
+
     private static SKColor Faded(FontProvider fonts, SKColor color) =>
         color.WithAlpha((byte)MathF.Round(color.Alpha * fonts.Alpha));
 
@@ -106,6 +120,18 @@ internal static class TextDrawer
     /// </summary>
     private static float Advance(SKPaint paint, string glyph) =>
         MathF.Floor(paint.MeasureText(glyph) + 0.001f) + 1;
+
+    /// <summary>
+    /// Width the client centres by: the last glyph counts only up to its ink,
+    /// rounded up. Fits all 54 centred texts measured in game.
+    /// </summary>
+    private static float InkWidth(SKPaint paint, string text)
+    {
+        string last = text[^1..];
+        using var path = paint.GetTextPath(last, 0, 0);
+        float width = ClientWidth(paint, text);
+        return path.IsEmpty ? width : width - Advance(paint, last) + MathF.Ceiling(path.TightBounds.Right);
+    }
 
     /// <summary>One line, every glyph on a whole pixel. Returns the x behind it.</summary>
     private static float DrawGlyphs(SKCanvas canvas, SKPaint paint, string text, float x, float baseline)

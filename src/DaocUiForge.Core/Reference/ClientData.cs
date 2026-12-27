@@ -114,8 +114,8 @@ public static class ClientData
             ?? Labels.GetValueOrDefault(window + Xml.Tx(def, "Data"));
     }
 
-    /// <summary>Is this check box ticked before the player touches it?</summary>
-    public static bool IsTicked(XElement box) => box.Name.LocalName == "CheckBoxDef"
+    /// <summary>Is this check box ticked, or this button pressed, before the player touches it?</summary>
+    public static bool IsTicked(XElement box) => box.Name.LocalName is "CheckBoxDef" or "ButtonDef"
         && Ticked.Contains(WindowEvents.Normalize(Xml.NameOf(box.Parent)) + "/" + Xml.Tx(box, "ControlId"));
 
     /// <summary>The attributes and resistances by tooltip id, with their adapters.</summary>
@@ -129,6 +129,9 @@ public static class ClientData
         ("Matter", "stats_matter"), ("Body", "stats_body"), ("Spirit", "stats_spirit"), ("Energy", "stats_energy"),
     };
 
+    /// <summary>Does this tooltip explain a value of the character, rather than name a button?</summary>
+    public static bool IsValueTooltip(string id) => int.TryParse(id, out int n) && n >= 1 && n <= Values.Length;
+
     /// <summary>
     /// The lines of a tooltip, each split into its number and its words. Empty
     /// when the client shows none.
@@ -138,8 +141,9 @@ public static class ClientData
     public static IReadOnlyList<(string Number, string Words)> TooltipLines(string id, Func<string, string> valueOf,
         Func<string, int>? buffOf = null, Func<string, (int Item, int Cap, int Realm)>? bonusOf = null)
     {
-        if (int.TryParse(id, out int n) && n >= 1 && n <= Values.Length)
+        if (IsValueTooltip(id))
         {
+            int n = int.Parse(id);
             var (name, adapter) = Values[n - 1];
             string value = valueOf(adapter);
             if (n <= 8 && int.TryParse(value, out int total))

@@ -36,6 +36,25 @@ public class ScreenLayoutTests
         Assert.Equal((window, 11, 22, open), (p.WindowId, p.X, p.Y, p.Open));
     }
 
+    [Theory]
+    [InlineData("CharInfo=11,22,1,68,90,0", "summary", 68, 90)]
+    [InlineData("Custom2=11,22,68,90,1", "custom2_window", 68, 90)]
+    [InlineData("Help=1,11,22,545,305,68,90", "help", 68, 90)]
+    [InlineData("MiniConc=11,22,1,68,128,211,90", "concentration", 68, 90)]
+    public void APanel_KeepsItsTransparencies(string line, string window, int alpha, int font)
+    {
+        var look = Assert.Single(One(line, window).Looks!);
+        Assert.Equal((alpha, font), (look.WindowAlpha, look.FontAlpha));
+    }
+
+    [Fact]
+    public void TheQuiver_HasItsSizeAtTheEnd()
+    {
+        var pkg = Pkg(("quiver", 100, 100, "<ResizeableHeight>5</ResizeableHeight>"));
+        var p = Assert.Single(ScreenLayout.Parse(pkg, "[Panels-1920x1080]\nQuiver=28,466,100,100,0,128,119", 1920, 1080));
+        Assert.Equal((100, 119), p.Size);
+    }
+
     [Fact]
     public void TheStatsPage_OpensBelowTheIndex()
     {

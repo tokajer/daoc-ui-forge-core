@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using System.Xml.Linq;
 using DaocUiForge.Core.Model;
+using DaocUiForge.Core.Reference;
 using static DaocUiForge.Core.Render.RenderMath;
 
 namespace DaocUiForge.Core.Render;
@@ -65,6 +66,27 @@ public static class FourthQuickbar
 
     /// <summary>Is this one of the client's own controls, which no file contains?</summary>
     public static bool IsAdded(XElement def) => def.Parent?.Name.LocalName == "Added";
+
+    /// <summary>
+    /// The rows of an open list. A key another bar has says so: choosing it swaps the
+    /// two. "None" can be had by every bar.
+    /// </summary>
+    public static IReadOnlyList<string> Rows(XElement combo, IReadOnlyList<string> items, RenderOptions options) =>
+        !IsAdded(combo) ? items : items.Select((item, i) =>
+            Owner(combo, items, i, options) is { } other ? $"{item} (swap {Xml.Tx(other, "ControlId")[^1]})" : item).ToArray();
+
+    /// <summary>Choose a row of a list. The bar that had the key gets the old one of this bar.</summary>
+    public static void Pick(XElement combo, int row, RenderOptions options)
+    {
+        if (IsAdded(combo) && ClientData.ChoicesOf(combo, 0) is { } choices
+            && Owner(combo, choices.Items, row, options) is { } other)
+            options.Picked[other] = options.Picked.GetValueOrDefault(combo, choices.Default);
+        options.Picked[combo] = row;
+    }
+
+    private static XElement? Owner(XElement combo, IReadOnlyList<string> items, int row, RenderOptions options) =>
+        row == items.Count - 1 ? null : combo.Parent!.Elements("ComboBoxDef").FirstOrDefault(e => e != combo
+            && options.Picked.GetValueOrDefault(e, ClientData.ChoicesOf(e, 0)!.Default) == row);
 
     /// <summary>How far the client moves an element down.</summary>
     internal static int Shift(XElement def)

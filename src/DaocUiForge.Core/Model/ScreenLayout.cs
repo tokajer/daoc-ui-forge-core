@@ -14,7 +14,7 @@ public static class ScreenLayout
     /// <summary>One window of the block.</summary>
     /// <param name="Size">Set for a window the player has resized.</param>
     /// <param name="Tabs">The chat tabs sharing this window, empty for all others.</param>
-    /// <param name="Looks">The transparencies and the font size of each of these tabs.</param>
+    /// <param name="Looks">The transparencies, and for chat tabs the font size, one entry for each tab.</param>
     public sealed record Place(string WindowId, int X, int Y, bool Open,
         (int W, int H)? Size, IReadOnlyList<string> Tabs, IReadOnlyList<WindowLook>? Looks = null);
 
@@ -81,14 +81,14 @@ public static class ScreenLayout
         foreach (var w in ClientBars.Quickbars) windows.TryAdd(w.Id, w);
 
         var places = new List<Place>();
-        void Add(string key, int x, int y, bool open, (int W, int H)? size)
+        void Add(string key, int x, int y, bool open, (int W, int H)? size, WindowLook? look = null)
         {
             if (!windows.TryGetValue(key, out var win)) return;
             if (size is { } s) size = Resized(win, s);
             var (w, h) = size ?? Declared(win);
             places.Add(new Place(win.Id,
                 Across(x, w, from.W, screenW), Down(y, h, from.H, screenH), open, size,
-                Array.Empty<string>()));
+                Array.Empty<string>(), look is null ? null : new[] { look }));
         }
 
         places.AddRange(Chats(panels, windows, from, screenW, screenH));
@@ -99,10 +99,10 @@ public static class ScreenLayout
             if (key == "stats" && Int(v, 0) is { } sx && Int(v, 1) is { } sy)
             {
                 bool open = Int(v, 2) == 1;
-                Add("statsindex", sx, sy, open, null);
+                Add("statsindex", sx, sy, open, null, Look(v, 18, 19));
                 int below = windows.TryGetValue("statsindex", out var index) ? Declared(index).H : 0;
                 for (int i = 0; i < StatsPages.Length; i++)
-                    Add(StatsPages[i], sx, sy + below, open && Int(v, 3) == i, null);
+                    Add(StatsPages[i], sx, sy + below, open && Int(v, 3) == i, null, Look(v, 4 + i, 12 + i));
                 continue;
             }
 
@@ -118,8 +118,16 @@ public static class ScreenLayout
             if (Int(v, at) is not { } x || Int(v, at + 1) is not { } y) continue;
 
             string window = Names.GetValueOrDefault(key) ?? WindowEvents.Aliases.GetValueOrDefault(key) ?? key;
-            var size = Sized.Contains(key) && Int(v, 4) is { } w && Int(v, 5) is { } h ? (w, h) : ((int, int)?)null;
-            Add(window, x, y, at == 0 && Int(v, OpenField(key)) == 1, size);
+            int sizeAt = key == "quiver" ? 5 : 4;
+            var size = (key == "quiver" || Sized.Contains(key)) && Int(v, sizeAt) is { } w && Int(v, sizeAt + 1) is { } h
+                ? (w, h) : ((int, int)?)null;
+            var look = key switch
+            {
+                "help" => Look(v, 5, 6),
+                "compass" or "lagmeter" => null,
+                _ => OpenField(key) == 4 ? Look(v, 2, 3) : Look(v, 3, Sized.Contains(key) ? 6 : 4),
+            };
+            Add(window, x, y, at == 0 && Int(v, OpenField(key)) == 1, size, look);
         }
 
         return places;
@@ -150,6 +158,14 @@ public static class ScreenLayout
                     g.Select(p => new WindowLook(Int(p.V, 5) ?? 100, Int(p.V, 6) ?? 100, Int(p.V, 7) ?? 13)).ToList());
             })
             .ToList();
+    }
+
+    /// <summary>The transparencies of a panel, null when it has none.</summary>
+    private static WindowLook? Look(string[] v, int window, int font)
+    {
+        int At(int i) => Int(v, i) is > 0 and < 100 and var alpha ? alpha : 100;
+        var look = new WindowLook(At(window), At(font));
+        return look == new WindowLook() ? null : look;
     }
 
     private static (int W, int H) Declared(WindowDef win) => (

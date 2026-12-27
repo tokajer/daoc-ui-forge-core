@@ -155,6 +155,11 @@ public static partial class ElementRenderer
             && ctx.Reference.Texts.GetValueOrDefault(level.Replace("level", "name")) is "")
             s.Hidden = true;
 
+        // The client takes the group finder button away while one is in a group, as the sample character is.
+        if (ctx.Options is { ShowSampleData: true, ShowEditorHints: false }
+            && WindowEvents.Normalize(ctx.WindowId) == "statsgroup" && Xml.Tx(def, "ControlId") == "1006")
+            s.Hidden = true;
+
         // Read display text WITHOUT trimming: in DAoC packages leading
         // spaces are alignment, not an accident (see Xml.TxDisplay).
         s.Text = FirstDisplay(def, "Data", "Label", "Text");
@@ -193,7 +198,7 @@ public static partial class ElementRenderer
                 left = winW - s.W - pos.X;
             if (Flag(s.Align, "Bottom") || Flag(s.Align, "OffsetBottom"))
                 top = winH - s.H - pos.Y;
-            if (Editing.ElementGeometry.CentredInWindow(def))
+            if (Editing.ElementGeometry.CentredInWindow(def, ctx.GainW != 0 || ctx.GainH != 0))
             {
                 if (s.W == 0) s.W = winW;
                 left = JsRound((winW - s.W) / 2);

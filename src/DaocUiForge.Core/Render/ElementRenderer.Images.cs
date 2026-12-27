@@ -141,7 +141,8 @@ public static partial class ElementRenderer
             if (ZoneMap(s) is { } map)
             {
                 using var smooth = new SKPaint { FilterQuality = SKFilterQuality.Medium, ColorF = new SKColorF(0, 0, 0, s.Tex.Alpha) };
-                c.DrawBitmap(map, new SKRect(0, 0, (float)w, (float)h), smooth);
+                // 512 px in game, even where <Dimensions> says 516.
+                c.DrawBitmap(map, new SKRect(0, 0, 512, 512), smooth);
                 s.Drew = true;
                 return;
             }

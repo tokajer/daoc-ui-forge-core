@@ -9,7 +9,7 @@ namespace DaocUiForge.Core.Render;
 /// <summary>What the client shows on top of a window: the menu of a combo box, and tooltips.</summary>
 public static class Overlays
 {
-    private const string TooltipFont = "myriadpro-semibold10";
+    private const string TooltipFont = "myriadpro-semibold11";
 
     /// <summary>
     /// The open menu of a combo box, or null when the client has nothing to list.
@@ -26,19 +26,24 @@ public static class Overlays
         int width = (int)Num(Xml.Tx(menu, "Width"), 120), height = RowHeight(menu);
         int marked = hovered >= 0 ? hovered : ctx.Options.Picked.GetValueOrDefault(combo, choices.Default);
         var font = Xml.Sub(menu, "Font");
+        var rows = FourthQuickbar.Rows(combo, choices.Items, ctx.Options);
 
         var bmp = new SKBitmap(new SKImageInfo(width, height * choices.Items.Count, SKColorType.Rgba8888, SKAlphaType.Premul));
         using var canvas = new SKCanvas(bmp);
         canvas.Clear(SKColors.Transparent);
+        // The menu is as transparent as the window it belongs to.
+        if (ctx.Options.Look is { } look)
+            (ctx.Textures.Alpha, ctx.Fonts.Alpha) = (look.WindowAlpha / 100f, look.FontAlpha / 100f);
         for (int i = 0; i < choices.Items.Count; i++)
         {
             canvas.Save();
             canvas.Translate(0, i * height);
             NineSlice.DrawArea(canvas, ctx.Textures, menu, width, height, i == marked ? "Highlit" : "Normal");
-            TextDrawer.Draw(canvas, ctx.Fonts, Xml.NameOf(font), choices.Items[i], new SKRect(0, 0, width, height),
+            TextDrawer.Draw(canvas, ctx.Fonts, Xml.NameOf(font), rows[i], new SKRect(0, 0, width, height),
                 ColorOf(font, i == marked ? "ColorHighlit" : "ColorNormal", SKColors.White), HAlign.Center, VAlign.Center);
             canvas.Restore();
         }
+        (ctx.Textures.Alpha, ctx.Fonts.Alpha) = (1, 1);
         return bmp;
     }
 
@@ -50,10 +55,9 @@ public static class Overlays
     private static int RowHeight(XElement? menu) => (int)Num(Xml.Tx(menu, "Height"), 18);
 
     /// <summary>
-    /// The tooltip of an element, or null. The client draws the numbers white and
-    /// the words light grey, on the template <c>tool_tip_background</c>; the values of
-    /// the character stand in the frame of the Eden launcher. What is added is green,
-    /// what is taken is red.
+    /// The tooltip of an element, or null. One line is white, on the template
+    /// <c>tool_tip_background</c>; the values of the character stand in the frame of
+    /// the Eden launcher. What is added is green, what is taken is red.
     /// </summary>
     public static SKBitmap? Tooltip(RenderContext ctx, XElement def)
     {
@@ -62,7 +66,7 @@ public static class Overlays
             adapter => ctx.Reference.Bonuses.GetValueOrDefault(adapter));
         if (lines.Count == 0) return null;
 
-        return lines.Count == 1 ? Tooltip(ctx, 5, new[] { new[] { (lines[0].Words, Words) } }) : ValueTooltip(ctx, def, lines);
+        return lines.Count == 1 ? Tooltip(ctx, new[] { new[] { (lines[0].Words, SKColors.White) } }) : ValueTooltip(ctx, def, lines);
     }
 
     /// <summary>
@@ -145,35 +149,41 @@ public static class Overlays
         }
         lines.Add(Blank);
         foreach (string line in TextDrawer.Wrap(ctx.Fonts, TooltipFont, effect.Text, room).Split('\n'))
-            lines.Add(new[] { (line, new SKColor(255, 255, 0)) });
+            lines.Add(new[] { (line, new SKColor(246, 239, 0)) });
         lines.Add(Blank);
         lines.Add(new[] { ("Right-click for more information.", Words) });
         if (effect.Seconds > 0) lines.Add(new[] { ($"Duration - {effect.Seconds / 60}:{effect.Seconds % 60:00}", Words) });
-        return Tooltip(ctx, 4, lines);
+        return Tooltip(ctx, lines);
     }
 
     private static readonly SKColor Words = new(200, 200, 200);
 
     private static readonly (string, SKColor)[] Blank = Array.Empty<(string, SKColor)>();
 
-    private static SKBitmap Tooltip(RenderContext ctx, int padding, IReadOnlyList<(string Text, SKColor Color)[]> lines)
+    private static SKBitmap Tooltip(RenderContext ctx, IReadOnlyList<(string Text, SKColor Color)[]> lines)
     {
-        const int advance = 12;
+        const int advance = 12, padding = 5;
         float Width(string s) => TextDrawer.ClientWidth(ctx.Fonts, TooltipFont, s);
         int width = (int)MathF.Ceiling(lines.Max(l => l.Sum(r => Width(r.Text)))) + 2 * padding;
-        int height = lines.Count * advance + 8;
+        int height = lines.Count * advance + 2 * padding;
 
         var bmp = new SKBitmap(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul));
         using var canvas = new SKCanvas(bmp);
         canvas.Clear(SKColors.Transparent);
-        if (!NineSlice.DrawTemplate(canvas, ctx.Textures, ctx.FindTemplate("tool_tip_background"), width, height))
-            canvas.Clear(new SKColor(0, 0, 0, 200));
+        // The client fades the frame, not the text: its [ToolTips] setting starts at three quarters.
+        using (var faded = new SKPaint { Color = SKColors.White.WithAlpha(191) })
+        {
+            canvas.SaveLayer(faded);
+            if (!NineSlice.DrawTemplate(canvas, ctx.Textures, ctx.FindTemplate("tool_tip_background"), width, height))
+                canvas.Clear(SKColors.Black);
+            canvas.Restore();
+        }
         for (int i = 0; i < lines.Count; i++)
         {
             float x = padding;
             foreach (var (text, color) in lines[i])
             {
-                TextDrawer.DrawClientLine(canvas, ctx.Fonts, TooltipFont, text, x, 4 + i * advance, color);
+                TextDrawer.DrawClientLine(canvas, ctx.Fonts, TooltipFont, text, x, padding + i * advance, color);
                 x += Width(text);
             }
         }

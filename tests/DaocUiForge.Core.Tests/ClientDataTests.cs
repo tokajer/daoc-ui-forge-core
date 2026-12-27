@@ -204,10 +204,29 @@ public class ClientDataTests
         Assert.Equal(ById(plain, "8")!.Bounds.Top, ById(four, "8")!.Bounds.Top);
         Assert.Equal(new[] { "Shift paging", "1", "2", "3", "4" },
             four.Elements.Where(e => e.Def.Name == "CheckBoxDef").Select(e => Xml.Tx(e.Def, "Data")));
-        Assert.Equal(new[] { "Plain", "Alt", "Ctrl", "Shift" }, four.Elements.Where(e => e.Def.Name == "ComboBoxDef")
+        Assert.Equal(new[] { "Plain", "Alt", "Ctrl", "Win" }, four.Elements.Where(e => e.Def.Name == "ComboBoxDef")
             .Select(e => ClientData.ChoicesOf(e.Def, 1)!).Select(c => c.Items[c.Default]));
         // The window of the package itself stays as it is.
         Assert.Equal(3, pkg.Windows[0].Node.Elements("CheckBoxDef").Count());
+    }
+
+    [Fact]
+    public void AKeyOfAnotherQuickbar_IsSwapped()
+    {
+        var options = new RenderOptions { FourthQuickbar = true };
+        using var r = Render(Pkg(Options()), options);
+        var keys = r.Elements.Where(e => e.Def.Name == "ComboBoxDef").Select(e => e.Def).ToArray();
+        string[] Rows(int bar) => FourthQuickbar.Rows(keys[bar], ClientData.ChoicesOf(keys[bar], 1)!.Items, options).ToArray();
+
+        Assert.Equal(new[] { "Plain (swap 1)", "Alt (swap 2)", "Ctrl", "Win (swap 4)", "Shift", "None" }, Rows(2));
+
+        FourthQuickbar.Pick(keys[2], 0, options);
+        Assert.Equal(new[] { "Plain", "Alt (swap 2)", "Ctrl (swap 1)", "Win (swap 4)", "Shift", "None" }, Rows(2));
+
+        FourthQuickbar.Pick(keys[2], 5, options);
+        FourthQuickbar.Pick(keys[1], 5, options);
+        Assert.Equal("Plain", Rows(2)[0]);
+        Assert.Equal(5, options.Picked[keys[2]]);
     }
 
     [Fact]

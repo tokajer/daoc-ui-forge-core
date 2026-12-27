@@ -23,19 +23,21 @@ public static class ElementGeometry
     }
 
     /// <summary>
-    /// Is the element itself centred in the window? A label of fixed width is
-    /// not: it stays at its &lt;Position&gt; and centres the text inside
-    /// &lt;Width&gt; (in game: the slot names of mount_window). Only a growing
-    /// one is centred in the window (concentration_window's title).
+    /// Is the element itself centred in the window? A label of fixed width stays
+    /// at its &lt;Position&gt; and centres the text inside &lt;Width&gt;. In game
+    /// it is centred only once the window has another size than it declares, and
+    /// three windows the client opens in a size of its own from the start.
     /// </summary>
-    public static bool CentredInWindow(XElement def)
+    public static bool CentredInWindow(XElement def, bool resized = false)
     {
         var align = Xml.Sub(def, "Alignment");
         if (!Flag(align, "CenterHorizontally")) return false;
         return def.Name.LocalName is not ("LabelDef" or "ScalarLabelDef")
-               || Flag(align, "GrowWidth")
+               || resized || OwnSize.Contains(WindowEvents.Normalize(Xml.NameOf(def.Parent)))
                || RenderMath.Num(Xml.Tx(def, "Width")) == 0;
     }
+
+    private static readonly string[] OwnSize = { "concentration", "minifriends", "quiver" };
 
     /// <summary>
     /// Move the edges of the element by whole screen pixels, counted from

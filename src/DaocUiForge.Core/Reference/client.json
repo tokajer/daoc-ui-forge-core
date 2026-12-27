@@ -130,10 +130,10 @@
     "1022": {"default": 0, "items": ["All", "Self", "None"]},
     "1030": {"default": 1, "items": ["Off", "25%", "50%", "75%", "Full"]},
     "1031": {"default": 0, "items": ["No Delay", "0.5 sec", "1.0 sec", "1.5 sec", "2.0 sec", "No Tooltips"]},
-    "key1": {"default": 0, "items": ["Plain", "Alt", "Ctrl", "Shift"]},
-    "key2": {"default": 1, "items": ["Plain", "Alt", "Ctrl", "Shift"]},
-    "key3": {"default": 2, "items": ["Plain", "Alt", "Ctrl", "Shift"]},
-    "key4": {"default": 3, "items": ["Plain", "Alt", "Ctrl", "Shift"]}
+    "key1": {"default": 0, "items": ["Plain", "Alt", "Ctrl", "Win", "Shift", "None"]},
+    "key2": {"default": 1, "items": ["Plain", "Alt", "Ctrl", "Win", "Shift", "None"]},
+    "key3": {"default": 2, "items": ["Plain", "Alt", "Ctrl", "Win", "Shift", "None"]},
+    "key4": {"default": 3, "items": ["Plain", "Alt", "Ctrl", "Win", "Shift", "None"]}
   },
   "maps": {
     "1": [["Albion", "r001"], ["Camelot Hills", "z000"], ["Salisbury Plains", "z001"], ["Black Mtns. South", "z002"], ["Black Mtns. North", "z003"], ["Dartmoor", "z004"], ["Cornwall", "z006"], ["Llyn Barfog", "z007"], ["Campacorentin Forest", "z008"], ["Avalon Marsh", "z009"], ["Lyonesse", "z010"], ["Forest Sauvage", "z011"], ["Snowdonia", "z012"], ["Pennine Mountains", "z014"], ["Hadrian's Wall", "z015"]],
@@ -146,7 +146,7 @@
     "help/update me!": "Help",
     "newquestjournal/No Quest Selected": "No quest selected."
   },
-  "ticked": ["chatconfig/1001", "chatconfig/1002", "chatconfig/1003", "chatconfig/1004", "chatconfig/1005", "chatconfig/1006", "chatconfig/1007", "chatconfig/1008", "chatconfig/1009", "chatconfig/1010", "chatconfig/1011", "chatconfig/1012", "chatconfig/1013", "chatconfig/1014", "chatconfig/1015", "options/1009", "options/1010", "options/1011", "options/1013", "options/1014", "options/1015", "options/1017", "options/1018", "options/1019", "options/1029", "options/quickbar1", "options/quickbar2", "options/quickbar3", "options/quickbar4", "keyconfig/1010", "keyconfig/1011"],
+  "ticked": ["help/1001", "map/1006", "map/1009", "chatconfig/1001", "chatconfig/1002", "chatconfig/1003", "chatconfig/1004", "chatconfig/1005", "chatconfig/1006", "chatconfig/1007", "chatconfig/1008", "chatconfig/1009", "chatconfig/1010", "chatconfig/1011", "chatconfig/1012", "chatconfig/1013", "chatconfig/1014", "chatconfig/1015", "options/1009", "options/1010", "options/1011", "options/1013", "options/1014", "options/1015", "options/1017", "options/1018", "options/1019", "options/1029", "options/quickbar1", "options/quickbar2", "options/quickbar3", "keyconfig/1010", "keyconfig/1011"],
   "tooltips": {
     "18": "Attributes",
     "19": "Inventory",

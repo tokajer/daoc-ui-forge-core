@@ -248,7 +248,9 @@ public static class WindowRenderer
             {
                 canvas.Save();
                 canvas.Translate(padL, padT);
+                Fade(!chat);
                 closeBox = DrawChrome(canvas, ctx, ReadChrome(node), contentW, contentH);
+                Fade(false);
                 closeBox.Offset(padL, padT);
                 canvas.Restore();
             }
@@ -316,7 +318,8 @@ public static class WindowRenderer
 
         var close = SKRect.Empty;
         if (chrome.MoveButton) Corner("window_move", false, false);
-        if (chrome.CloseButton) close = Corner("window_close", true, false);
+        // In game the menu bar has no close button, whatever the package says.
+        if (chrome.CloseButton && WindowEvents.Normalize(ctx.WindowId) != "menubar") close = Corner("window_close", true, false);
         else if (chrome.TopRightResizeButton) Corner("resize_top_right", true, false);
         if (chrome.BottomRightResizeButton) Corner("resize_bottom_right", true, true, chrome.ResizeButtonOffset);
         if (chrome.BottomLeftResizeButton) Corner("resize_bottom_left", false, true, chrome.ResizeButtonOffset);
@@ -405,7 +408,7 @@ public static class WindowRenderer
             AddTabControl(tc);
 
         // Requested tab no longer there → the first one applies.
-        if (ctx.Tabs.Count > 0 && !ctx.Tabs.Any(t => t.Id == ctx.ActiveTab))
+        if (ctx.Tabs.Count > 0 && ctx.ActiveTab != "" && !ctx.Tabs.Any(t => t.Id == ctx.ActiveTab))
             ctx.ActiveTab = ctx.Tabs[0].Id;
 
         return map;
@@ -418,7 +421,7 @@ public static class WindowRenderer
     private static bool HiddenByTab(RenderContext ctx,
         Dictionary<string, List<string>> tabMap, XElement def)
     {
-        if (ctx.Tabs.Count == 0) return false;
+        if (ctx.Tabs.Count == 0 || ctx.ActiveTab == "") return false;
         string cid = Xml.Tx(def, "ControlId");
         if (cid.Length == 0) return false;
         if (!tabMap.TryGetValue(cid, out var ids)) return false;
