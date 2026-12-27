@@ -182,7 +182,7 @@ public static partial class ElementRenderer
                 left = winW - s.W - pos.X;
             if (Flag(s.Align, "Bottom") || Flag(s.Align, "OffsetBottom"))
                 top = winH - s.H - pos.Y;
-            if (Flag(s.Align, "CenterHorizontally"))
+            if (Editing.ElementGeometry.CentredInWindow(def))
             {
                 if (s.W == 0) s.W = winW;
                 left = JsRound((winW - s.W) / 2);
@@ -231,6 +231,11 @@ public static partial class ElementRenderer
             MissingTextures = noTex,
         };
         result.Bounds = bounds;
+        result.TabCells = s.TabCells;
+        // What a label or a combo box really covers; the declared <Width> of a
+        // label is often far wider than its text.
+        result.PaintedRight = s.Tag is "LabelDef" or "ScalarLabelDef" or "ComboBoxDef"
+            ? bx + s.ContentW : bounds.Right;
 
         if (s.Hidden) return result;   // display:none — the box counts, the content does not
 
@@ -463,6 +468,21 @@ public static partial class ElementRenderer
         public RenderContext Ctx { get; }
         public XElement Def { get; }
         public string Tag { get; }
+
+        /// <summary>Tab id and button, relative to the element.</summary>
+        public List<(string Id, SKRect Cell)> TabCells { get; } = new();
+
+        /// <summary>The texture state a button is drawn in, after its template tags.</summary>
+        public string ButtonState
+        {
+            get
+            {
+                bool hot = ReferenceEquals(Opt.Hovered, Def);
+                bool down = (hot && Opt.MouseDown) || Opt.Checked.Contains(Def);
+                return down ? hot && !Opt.MouseDown ? "PressedHighlit" : "Pressed"
+                    : hot ? "NormalHighlit" : "Normal";
+            }
+        }
         public double WinW { get; }
         public double WinH { get; }
 

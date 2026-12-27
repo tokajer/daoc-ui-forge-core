@@ -254,6 +254,18 @@ public class InspectionReportTests
         Assert.DoesNotContain("b.xml", reachable);
     }
 
+    [Fact]
+    public void What_the_clients_own_uimain_includes_is_reached_without_the_packages()
+    {
+        var pkg = PackageLoader.Load(new Dictionary<string, byte[]>(StringComparer.Ordinal)
+        {
+            ["uimain.xml"] = "<XML ID=\"DAOCUi\"/>"u8.ToArray(),
+            ["interface_elements_window.xml"] = "<Root_Element/>"u8.ToArray(),
+        });
+
+        Assert.Contains("interface_elements_window.xml", IncludeChain.Reachable(pkg));
+    }
+
     /// <summary>
     /// A package that ships only the files it changed has no uimain.xml, and
     /// calling every one of its files unreachable would be noise, not a

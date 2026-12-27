@@ -20,7 +20,7 @@ public static partial class ElementRenderer
 
         if (s.Tag != "InvisibleButtonDef")
         {
-            s.Drew |= NineSlice.DrawArea(c, s.Tex, tpl, s.W, s.H, "Normal");
+            s.Drew |= NineSlice.DrawArea(c, s.Tex, tpl, s.W, s.H, s.ButtonState);
         }
         else
         {
@@ -45,18 +45,16 @@ public static partial class ElementRenderer
 
         var fdef = Xml.Sub(tpl, "Font");
         string fn = s.FontName.Length > 0 ? s.FontName : Xml.NameOf(fdef);
-        var col = fdef is not null
-            ? ColorOf(fdef, "ColorNormal", TextDefault)
-            : TextDefault;
+        var col = StateColor(s, fdef, ColorOf(fdef, "ColorNormal", TextDefault));
 
         if (s.Tag == "CheckBoxDef")
         {
-            /* Per the documentation the text offset lives in the TEMPLATE
-               (<TextOffset>), not in the element. <LabelWidth> is a CHARACTER
-               COUNT, not a pixel width — hence the estimate below. */
-            var to = Pt(tpl, "TextOffset")
+            /* The text offset lives in the TEMPLATE, usually inside its <Font>
+               block. <LabelWidth> is a CHARACTER COUNT, not a pixel width,
+               hence the estimate below. */
+            var to = Pt(fdef, "TextOffset") ?? Pt(tpl, "TextOffset")
                 ?? new SKPoint((float)((s.W != 0 ? s.W : 14) + 4), 0);
-            var ta = Xml.Sub(tpl, "TextAlignment");
+            var ta = Xml.Sub(fdef, "TextAlignment") ?? Xml.Sub(tpl, "TextAlignment");
             var hAlign = HAlign.Start;
             var vAlign = VAlign.Center;
             if (ta is not null)
@@ -85,6 +83,15 @@ public static partial class ElementRenderer
                 HAlign.Center, VAlign.Center);
         }
     }
+
+    /// <summary>Text colour while the button is hovered or held, else <paramref name="normal"/>.</summary>
+    private static SKColor StateColor(ElState s, System.Xml.Linq.XElement? font, SKColor normal) =>
+        s.ButtonState switch
+        {
+            "NormalHighlit" or "PressedHighlit" => ColorOf(font, "ColorHighlit", normal),
+            "Pressed" => ColorOf(font, "ColorPressed", normal),
+            _ => normal,
+        };
 
     /// <summary>
     /// Progress and status bars, across and down (original 1444).
@@ -216,7 +223,11 @@ public static partial class ElementRenderer
         if (dwnT is null) return;
         var dsz = Pt(dwnT, "Size");
         double dw = dsz?.X ?? 12, dh = dsz is { } d && d.Y != 0 ? d.Y : s.H;
-        float dx = (float)(s.W - dw), dy = (float)JsRound((s.H - dh) / 2);
+        // The arrow stands BESIDE the field, not inside it (measured in game on
+        // the options window).
+        float dx = (float)s.W, dy = 0;
+        s.ClipContent = false;
+        s.ContentW = (float)(s.W + dw);
         c.Save();
         c.ClipRect(new SKRect(dx, dy, (float)(dx + dw), (float)(dy + dh)));
         c.Translate(dx, dy);
@@ -362,6 +373,7 @@ public static partial class ElementRenderer
                 bool on = t.Id == s.Ctx.ActiveTab;
                 float cx = (float)(i * (bw - ox)), cy = 0;
                 var cell = new SKRect(cx, cy, (float)(cx + bw), (float)(cy + bh));
+                s.TabCells.Add((t.Id, cell));
 
                 c.Save();
                 c.ClipRect(cell);
@@ -430,7 +442,7 @@ public static partial class ElementRenderer
             c.Restore();
             if (!drewCell)
             {
-                Placeholders.ContentAtRuntimeCell(c, cell, 77);
+                if (s.Opt.ShowEditorHints) Placeholders.ContentAtRuntimeCell(c, cell, 77);
                 s.ShowedSubstitute = true;
             }
             drewAny |= drewCell;
@@ -447,8 +459,11 @@ public static partial class ElementRenderer
     /// </summary>
     private static void EditBox(SKCanvas c, ElState s)
     {
-        Placeholders.Fill(c, s.Box, new SKColor(8, 10, 14, 153));
-        Placeholders.Border(c, s.Box, Placeholders.Brass(77));
+        if (s.Opt.ShowEditorHints)
+        {
+            Placeholders.Fill(c, s.Box, new SKColor(8, 10, 14, 153));
+            Placeholders.Border(c, s.Box, Placeholders.Brass(77));
+        }
         s.ShowedSubstitute = true;
     }
 }

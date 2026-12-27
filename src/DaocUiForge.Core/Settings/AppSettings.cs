@@ -109,6 +109,12 @@ public sealed class AppSettings
 
     public bool ShowZones { get; set; }
 
+    /// <summary>
+    /// The marks only an editor needs (click areas, stand-ins for icons the game
+    /// fills). Off, so that a window looks the way it does in game.
+    /// </summary>
+    public bool ShowEditorHints { get; set; }
+
     // --- The panes, as they were left ---------------------------------
 
     /// <summary>

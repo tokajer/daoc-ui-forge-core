@@ -103,8 +103,12 @@ public static partial class ElementRenderer
         if (s.H == 0)
         {
             int lines = shown.Length == 0 ? 1 : shown.Count(ch => ch == '\n') + 1;
-            s.H = px + 3 + (lines - 1) * s.Fonts.LinePx(s.FontName);
+            s.H = px + 3 + (lines - 1) * TextDrawer.ClientLineHeight(s.Fonts, s.FontName);
         }
+
+        // <Height> is not even a clipping frame: a 14 px line in a 13 px label
+        // shows its descenders in the game (interface_elements_window's footer).
+        s.ClipContent = false;
 
         // An empty label has no text to draw, but it keeps the box above: the
         // element is there and can be selected.
@@ -138,9 +142,9 @@ public static partial class ElementRenderer
         float boxW = s.W != 0 ? (float)s.W : RecordArea.Right;
         float widest = TextDrawer.Draw(c, s.Fonts, s.FontName, shown,
             new SKRect(0, 0, boxW, (float)s.H), col,
-            hAlign, VAlign.Top, shadowAlpha: 204);   // rgba(0,0,0,.8)
+            hAlign, VAlign.Top);
 
-        if (s.W == 0) s.ContentW = widest;
+        s.ContentW = widest;
         s.Drew = true;
     }
 
@@ -235,14 +239,19 @@ public static partial class ElementRenderer
         var tf = Xml.Sub(tpl, "TextFont");
         string fn = s.FontName.Length > 0 ? s.FontName : Xml.NameOf(tf, "TokaFontRegular10");
         var col = ColorOf(tf, "ColorNormal", TextDefault);
-        double tlo = Num(Xml.Tx(tpl, "TextLeftOffset"));
-        double tto = Num(Xml.Tx(tpl, "TextTopOffset"));
-        double rowH = Math.Max(ih, s.Fonts.SizePx(fn) + 2) + lp;
+        // The packages keep the offsets inside <TextFont>.
+        double tlo = Num(First(tf, "TextLeftOffset")) + Num(Xml.Tx(tpl, "TextLeftOffset"));
+        double tto = Num(First(tf, "TextTopOffset")) + Num(Xml.Tx(tpl, "TextTopOffset"));
+
+        /* Measured in game on merchant, key_config and title: the pitch is one
+           text line plus <LinePadding>, whatever the icon's height (16 px icons
+           in 18 px rows), and the first row starts one <LinePadding> down. */
+        double rowH = TextDrawer.ClientLineHeight(s.Fonts, fn) + lp;
         if (rowH <= 0) return;
 
         // keep the scroll bar space on the right free
         double sb = Flag(tpl, "DrawScroll") ? 8 : 0;
-        double top = headH + tto;
+        double top = headH + lp + tto;
         int rows = (int)Math.Max(0, Math.Floor((s.H - top) / rowH));
 
         /* <AlternateRowName>/<SelectedRowName> are HorizontalResizeImage
@@ -305,8 +314,7 @@ public static partial class ElementRenderer
                     (float)(left + width), (float)(y + rowH - lp));
                 c.Save();
                 c.ClipRect(box);
-                TextDrawer.Draw(c, s.Fonts, fn, text, box, col,
-                    HAlign.Start, VAlign.Center, shadowAlpha: 0);
+                TextDrawer.Draw(c, s.Fonts, fn, text, box, col, HAlign.Start, VAlign.Top);
                 c.Restore();
             }
 
@@ -324,7 +332,9 @@ public static partial class ElementRenderer
             }
         }
 
-        if (sb > 0)
+        if (sb > 0 && DrawScrollbar(c, s, tpl, headH)) return;
+
+        if (sb > 0 && s.Opt.ShowEditorHints)
         {
             var bar = new SKRect((float)(s.W - sb), 0, (float)s.W, (float)s.H);
             Placeholders.Fill(c, bar, Placeholders.Brass(26));
@@ -334,6 +344,35 @@ public static partial class ElementRenderer
             };
             c.DrawLine(bar.Left + 0.5f, 0, bar.Left + 0.5f, (float)s.H, p);
         }
+    }
+
+    /// <summary>
+    /// The scroll bar of a list, from &lt;ScrollbarTemplate&gt;: gutter and thumb,
+    /// right-aligned, between the two buttons. Placement measured in game on the
+    /// merchant list. How long the thumb is depends on the run-time content; the
+    /// preview shows it at 60 %. False when the package has no thumb template.
+    /// </summary>
+    private static bool DrawScrollbar(SKCanvas c, ElState s, XElement? tpl, double headH)
+    {
+        var bar = s.Find(Xml.Tx(tpl, "ScrollbarTemplate"), "VerticalScrollbarTemplate");
+        var thumb = s.Find(Xml.Tx(bar, "ThumbVResizeTemplate"), "VerticalResizeImageTemplate");
+        if (thumb is null) return false;
+
+        double width = NumNz(Xml.Tx(bar, "Width"), 16);
+        double Button(string tag) => Pt(s.Find(Xml.Tx(bar, tag), "ButtonTemplate"), "Size")?.Y ?? 0;
+
+        double x = s.W - width - Num(Xml.Tx(tpl, "ScrollbarRightOffset"));
+        double top = headH + Num(Xml.Tx(tpl, "ScrollbarTopOffset")) + Button("UpButtonTemplate");
+        double length = s.H - top - Num(Xml.Tx(tpl, "ScrollbarBottomOffset")) - Button("DownButtonTemplate");
+        if (length <= 0) return true;
+
+        c.Save();
+        c.Translate((float)x, (float)top);
+        var gutter = s.Find(Xml.Tx(bar, "GutterVResizeTemplate"), "VerticalResizeImageTemplate");
+        if (gutter is not null) NineSlice.DrawVResize(c, s.Tex, gutter, width, length);
+        NineSlice.DrawVResize(c, s.Tex, thumb, width, Math.Floor(length * 0.6));
+        c.Restore();
+        return true;
     }
 
     /// <summary>
@@ -417,7 +456,7 @@ public static partial class ElementRenderer
                     TextDrawer.Draw(c, s.Fonts, Xml.NameOf(tf, "TokaFontBold10"),
                         HeaderCaption(name), box,
                         ColorOf(tf, "ColorNormal", TextDefault),
-                        HAlign.Start, VAlign.Top, shadowAlpha: 0);
+                        HAlign.Start, VAlign.Top);
             }
 
             c.Restore();
@@ -455,8 +494,11 @@ public static partial class ElementRenderer
             && NineSlice.DrawTemplate(c, s.Tex, taBg, s.W, s.H);
         if (!drewBg)
         {
-            Placeholders.Fill(c, s.Box, new SKColor(8, 10, 14, 128));
-            Placeholders.Border(c, s.Box, Placeholders.Brass(56));
+            if (s.Opt.ShowEditorHints)
+            {
+                Placeholders.Fill(c, s.Box, new SKColor(8, 10, 14, 128));
+                Placeholders.Border(c, s.Box, Placeholders.Brass(56));
+            }
             s.ShowedSubstitute = true;
         }
         s.Drew |= drewBg;
@@ -502,8 +544,8 @@ public static partial class ElementRenderer
             {
                 c.Save();
                 c.ClipRect(box);
-                TextDrawer.Draw(c, s.Fonts, fn, raw, box, col,
-                    HAlign.Start, VAlign.Top, shadowAlpha: 0);
+                TextDrawer.Draw(c, s.Fonts, fn, TextDrawer.Wrap(s.Fonts, fn, raw, box.Width),
+                    box, col, HAlign.Start, VAlign.Top);
                 c.Restore();
             }
         }
@@ -511,8 +553,8 @@ public static partial class ElementRenderer
         {
             c.Save();
             c.ClipRect(box);
-            TextDrawer.Draw(c, s.Fonts, s.FontName.Length > 0 ? s.FontName : "TokaFontRegular10",
-                s.Text, box, TextDefault, HAlign.Start, VAlign.Top, shadowAlpha: 0);
+            TextDrawer.Draw(c, s.Fonts, fn, TextDrawer.Wrap(s.Fonts, fn, s.Text, box.Width),
+                box, col, HAlign.Start, VAlign.Top);
             c.Restore();
         }
     }

@@ -11,9 +11,9 @@ The port of the drawing layer from the HTML version. It is complete.
   (stretchable areas are tiled, not stretched).
 - `FontProvider.cs` — typeface and size. `<Height>` is the **font size in
   pixels**; the line advance follows as `Height × TtfMetrics.LineHeightEm`.
-- `TextDrawer.cs` — labels with a 1 px shadow. The first baseline sits one whole
+- `TextDrawer.cs` — labels without a shadow, glyphs advancing by whole pixels. The first baseline sits one whole
   ascender below the top of the element, the ascender rounded UP to whole pixels.
-  No half-leading, no centring in `<Height>` (skill §4).
+  No half-leading, no centring in `<Height>`.
 - `SampleData.cs` — `adapterOf` / `dummyFor`: sample content for fields that only
   the engine fills in the game. It never modifies the XML.
 - `RenderContext.cs`, `RenderOptions.cs` — they replace the global variables of the
@@ -33,7 +33,7 @@ The port of the drawing layer from the HTML version. It is complete.
 
 Drawing is synchronous: in the original this was `async` and needed a `renderSeq`
 abort counter. Here the `TextureCache` loads on first access, so the concurrency
-falls away (skill §5).
+falls away.
 
 `daoc-ui-editor.html` is always authoritative. Read the geometry and texture rules
-in skill §4 before drawing.
+before drawing.

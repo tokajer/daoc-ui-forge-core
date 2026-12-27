@@ -110,10 +110,14 @@ public sealed class ReferenceData
             kv => (IReadOnlyList<string>)kv.Value,
             StringComparer.OrdinalIgnoreCase);
 
+        // The sample texts carry escapes: "\\n" for a line break, "\\!" for "!".
+        var texts = (a.GetValueOrDefault("t") ?? new()).ToDictionary(
+            kv => kv.Key, kv => kv.Value.Replace("\\n", "\n").Replace("\\!", "!"));
+
         return new ReferenceData(
             a.GetValueOrDefault("s") ?? new(),
             a.GetValueOrDefault("m") ?? new(),
-            a.GetValueOrDefault("t") ?? new(),
+            texts,
             colors, events, buffers);
     }
 }

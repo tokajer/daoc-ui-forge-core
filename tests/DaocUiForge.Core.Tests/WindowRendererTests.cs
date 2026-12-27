@@ -229,7 +229,7 @@ public class WindowRendererTests
            the elements of ALL tabs count, the window grows to the sum of all
            tab contents. */
         var pkg = Pkg("""
-            <Interface><WindowTemplate><Name>w</Name>
+            <Interface><WindowTemplate><Name>w</Name><WindowId>MiniInfo</WindowId>
               <Width>200</Width><Height>60</Height>
               <TabsDef><Name>strip</Name><Width>200</Width><Height>18</Height>
                 <Tab><Id>1</Id><Name>One</Name></Tab>
@@ -255,7 +255,7 @@ public class WindowRendererTests
         /* Otherwise the window size ratchets up: the growing element grows to
            the content width, which grows again as a result … */
         var pkg = Pkg("""
-            <Interface><WindowTemplate><Name>w</Name>
+            <Interface><WindowTemplate><Name>w</Name><WindowId>MiniInfo</WindowId>
               <Width>100</Width><Height>50</Height>
               <FullResizeImageDef><Name>bg</Name>
                 <Position><X>120</X><Y>0</Y></Position>
@@ -324,7 +324,7 @@ public class WindowRendererTests
         var pkg = PkgWithTexture($"""
             <Interface>
             {TextureXml}
-              <WindowTemplate><Name>w</Name>
+              <WindowTemplate><Name>w</Name><WindowId>MiniInfo</WindowId>
                 <Width>100</Width><Height>40</Height>
                 <FullResizeImageDef><Name>bg</Name>
                   <TemplateName>area</TemplateName>
@@ -342,6 +342,51 @@ public class WindowRendererTests
 
         Assert.Equal(160, res.ContentWidth);          // 150 + 10
         Assert.Equal(255, res.Bitmap.GetPixel(155, 10).Red);   // the background reaches there
+    }
+
+    [Fact]
+    public void OnlyTheItemInfoWindowGrowsWithItsContent()
+    {
+        // In game group_buffs, merchant and community open at their declared
+        // width although labels of theirs reach past it.
+        string Xml(string id) => $"""
+            <Interface><WindowTemplate><Name>w</Name><WindowId>{id}</WindowId>
+              <Width>100</Width><Height>40</Height>
+              <LabelDef><Name>wide</Name><Position><X>50</X><Y>0</Y></Position>
+                <Width>200</Width><Height>10</Height><Label>x</Label></LabelDef>
+            </WindowTemplate></Interface>
+            """;
+
+        using var other = Render(Pkg(Xml("Merchant")), "w");
+        Assert.Equal(100, other.ContentWidth);
+        Assert.Equal(100, other.Bitmap.Width);   // the text is short, so no overflow either
+
+        using var info = Render(Pkg(Xml("MiniInfo")), "w");
+        Assert.Equal(250, info.ContentWidth);
+    }
+
+    [Fact]
+    public void TheCloseButton_IsDrawnFlushWithTheCorner()
+    {
+        const string Xml = """
+            <Interface>
+              <Texture><Name>tex</Name><File>tex.png</File></Texture>
+              <ButtonTemplate><Name>window_close</Name><Size><X>12</X><Y>14</Y></Size>
+                <Texture><TextureName>tex</TextureName><Normal><X>0</X><Y>0</Y></Normal></Texture>
+              </ButtonTemplate>
+              <WindowTemplate><Name>w</Name><Width>100</Width><Height>40</Height>
+                <CloseButton>true</CloseButton></WindowTemplate>
+            </Interface>
+            """;
+
+        using var shown = Render(PkgWithTexture(Xml), "w");
+        Assert.Equal(SKRect.Create(88, 0, 12, 14), shown.CloseBox);
+        Assert.Equal(255, shown.Bitmap.GetPixel(99, 0).Red);
+        Assert.Equal(0, shown.Bitmap.GetPixel(87, 0).Alpha);
+
+        using var hidden = Render(PkgWithTexture(Xml), "w", new RenderOptions { ShowChrome = false });
+        Assert.True(hidden.CloseBox.IsEmpty);
+        Assert.Equal(0, hidden.Bitmap.GetPixel(99, 0).Alpha);
     }
 
     // ---------------------------------------------------------------

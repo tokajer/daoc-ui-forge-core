@@ -91,6 +91,12 @@ public static class WindowRenderer
            windows (MiniInfo) grow with their content in the game: the declared
            size is only the starting value. */
         var (contentW, contentH) = MeasureContent(ctx, kids, tabMap, declW, declH);
+        /* Only the item info window is resized to its content by the client.
+           Every other window opens at its declared size: group_buffs, merchant
+           and community all carry labels whose <Width> reaches past the frame
+           and stay exactly as wide as declared (measured in game). */
+        if (!Xml.Tx(node, "WindowId").Equals("MiniInfo", StringComparison.OrdinalIgnoreCase))
+            (contentW, contentH) = (declW, declH);
         ctx.GrowW = contentW;
         ctx.GrowH = contentH;
 
@@ -149,7 +155,7 @@ public static class WindowRenderer
             var b = el.Bounds;
             if (b.Left < minX) minX = b.Left;
             if (b.Top < minY) minY = b.Top;
-            if (b.Right > maxX) maxX = b.Right;
+            if (el.PaintedRight > maxX) maxX = el.PaintedRight;
             if (b.Bottom > maxY) maxY = b.Bottom;
         }
 
@@ -165,6 +171,7 @@ public static class WindowRenderer
         // --- Replay ----------------------------------------------------
         var bmp = new SKBitmap(new SKImageInfo(bmpW, bmpH,
             SKColorType.Rgba8888, SKAlphaType.Premul));
+        var closeBox = SKRect.Empty;
         using (var canvas = new SKCanvas(bmp))
         {
             canvas.Clear(SKColors.Transparent);
@@ -207,6 +214,15 @@ public static class WindowRenderer
             canvas.DrawPicture(picture);
             canvas.Restore();
 
+            if (ctx.Options.ShowChrome)
+            {
+                canvas.Save();
+                canvas.Translate(padL, padT);
+                closeBox = DrawChrome(canvas, ctx, ReadChrome(node), contentW, contentH);
+                closeBox.Offset(padL, padT);
+                canvas.Restore();
+            }
+
             // Move the element boxes into image coordinates — mouse picking
             // and the element tree run off these later.
             if (padL != 0 || padT != 0)
@@ -238,8 +254,41 @@ public static class WindowRenderer
             TabMembers = tabMap.ToDictionary(
                 kv => kv.Key, kv => (IReadOnlyList<string>)kv.Value, StringComparer.Ordinal),
             Chrome = ReadChrome(node),
+            CloseBox = closeBox,
             HasEffects = HasEffects(kids),
         };
+    }
+
+    /// <summary>
+    /// The frame buttons, each flush with its corner. Template names and
+    /// placement are the client's own, measured in game (merchant, wallet, chat).
+    /// </summary>
+    /// <returns>Where the close button is, empty without one.</returns>
+    private static SKRect DrawChrome(SKCanvas canvas, RenderContext ctx, WindowChrome chrome,
+        double winW, double winH)
+    {
+        SKRect Corner(string name, bool right, bool bottom, SKPoint offset = default)
+        {
+            var tpl = Ingest.PackageLoader.FindTemplate(ctx.Package, name, "ButtonTemplate");
+            if (Pt(tpl, "Size") is not { } size) return SKRect.Empty;
+
+            float x = right ? (float)winW - size.X - offset.X : offset.X;
+            float y = bottom ? (float)winH - size.Y - offset.Y : offset.Y;
+            canvas.Save();
+            canvas.Translate(x, y);
+            canvas.ClipRect(new SKRect(0, 0, size.X, size.Y));
+            NineSlice.DrawArea(canvas, ctx.Textures, tpl, size.X, size.Y, "Normal");
+            canvas.Restore();
+            return SKRect.Create(x, y, size.X, size.Y);
+        }
+
+        var close = SKRect.Empty;
+        if (chrome.MoveButton) Corner("window_move", false, false);
+        if (chrome.CloseButton) close = Corner("window_close", true, false);
+        else if (chrome.TopRightResizeButton) Corner("resize_top_right", true, false);
+        if (chrome.BottomRightResizeButton) Corner("resize_bottom_right", true, true, chrome.ResizeButtonOffset);
+        if (chrome.BottomLeftResizeButton) Corner("resize_bottom_left", false, true, chrome.ResizeButtonOffset);
+        return close;
     }
 
     /// <summary>
@@ -411,13 +460,8 @@ public static class WindowRenderer
     /// 2036–2060). They are not elements in the window; the engine creates
     /// them from the window template.
     ///
-    /// <para><b>Why nothing is drawn here.</b> The original creates a
-    /// <c>&lt;div class="wbtn …"&gt;</c> per button — and there is not one CSS
-    /// rule for it. Those buttons have neither size nor colour there, so
-    /// nothing becomes visible. Rather than invent a size (the format names
-    /// none; only the offset from <c>ResizeButtonOffsetX/Y</c>), the values are
-    /// passed on as data. The preview control can draw handles from them, and
-    /// the later inspection report gets to see the fields.</para>
+    /// <para>Drawn by <see cref="DrawChrome"/>, and passed on as data for whoever
+    /// makes them work.</para>
     /// </summary>
     private static WindowChrome ReadChrome(XElement node)
     {
@@ -529,6 +573,9 @@ public sealed class RenderedWindow : IDisposable
 
     /// <summary>Corner buttons and drag zones of the frame.</summary>
     public required WindowChrome Chrome { get; init; }
+
+    /// <summary>Place of the close button in the image; empty without one.</summary>
+    public SKRect CloseBox { get; init; }
 
     /// <summary>
     /// Windows with effect icons or group colours. Only there does the state

@@ -26,6 +26,35 @@ public static class IncludeChain
     public const string Root = "uimain.xml";
 
     /// <summary>
+    /// What the client's own <c>ui/uimain.xml</c> includes. That file, not the
+    /// package's copy, is where the game starts: it opens interface_elements_window
+    /// from a package whose <c>uimain.xml</c> has never heard of it (checked in game).
+    /// </summary>
+    private static readonly string[] ClientIncludes =
+    {
+        "styles.xml", "training_window.xml", "command_window.xml", "timer_window.xml", "clock_window.xml",
+        "interact_window.xml", "quest_window.xml", "new_quest_journal_window.xml", "info_window.xml",
+        "minifriends_window.xml", "minigroup_window.xml", "minicraft_window.xml", "miniinfo_window.xml",
+        "concentration_window.xml", "chat_window.xml", "master_level_window.xml", "chat_config_window.xml",
+        "train.xml", "compass.xml", "merchant_window.xml", "summary.xml", "stats_index_window.xml",
+        "stats_attributes_window.xml", "stats_group_window.xml", "siege_window.xml",
+        "performance_window.xml", "minipet_window.xml", "help_window.xml", "options_window.xml",
+        "emblem_picker.xml", "value_chooser.xml", "stats_spells_window.xml", "vault_window.xml",
+        "group_results_window.xml", "lfg_window.xml", "stats_spec_abil_window.xml",
+        "stats_combat_window.xml", "quiver_window.xml", "group_buffs.xml", "keep_upgrade_window.xml",
+        "keep_status_window.xml", "hookpoint_merchant_window.xml", "realmwar_hib.xml", "realmwar_mid.xml",
+        "realmwar_alb.xml", "realmwar_agramon.xml", "realmwar_key.xml", "realm_bonuses.xml",
+        "map_window.xml", "key_config.xml", "title_window.xml", "community_window.xml", "mount_window.xml",
+        "daoc_subclass_window.xml", "new_quest_window.xml", "new_quest_finish_window.xml",
+        "mino_relic_window.xml", "emoticon_window.xml", "channel_window.xml", "context_window.xml",
+        "ChatRename.xml", "siegetower_status_window.xml", "bazaar_query.xml", "main_menu_window.xml",
+        "menu_bar_window.xml", "interface_elements_window.xml", "new_group_window.xml",
+        "new_summary_window.xml", "float_target_window.xml", "float_level_exp_window.xml",
+        "float_realm_exp_window.xml", "float_champ_exp_window.xml", "release_window.xml", "assets.xml",
+        "casual_group_finder_window.xml", "group_options_window.xml",
+    };
+
+    /// <summary>
     /// The files reachable from <see cref="Root"/>, as <see cref="Package"/>
     /// keys, including the root itself. Empty when the package has no
     /// <c>uimain.xml</c> — then nothing is known, which is not the same as
@@ -38,6 +67,8 @@ public static class IncludeChain
 
         var todo = new Stack<string>();
         todo.Push(start);
+        foreach (string name in ClientIncludes)
+            if (KeyOf(pkg, name) is string known) todo.Push(known);
 
         while (todo.Count > 0)
         {

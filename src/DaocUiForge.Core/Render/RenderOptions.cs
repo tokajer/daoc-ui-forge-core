@@ -30,9 +30,10 @@ public sealed class RenderOptions
 
     /// <summary>
     /// Editor-only hints that the game never draws: the tinted click area of an
-    /// InvisibleButtonDef and its &lt;Label&gt;, the hatched icon cell in sample list rows, and the
-    /// dark panel stand-in for a list box without a background. On by default
-    /// for the editor; a preview that should look like the game turns it off.
+    /// InvisibleButtonDef and its &lt;Label&gt;, the hatched stand-in for icons only
+    /// the engine knows, the panel stand-in for a list, text area or edit box
+    /// without a background, and the frame around an overflowing window. On by
+    /// default; a preview that should look like the game turns it off.
     /// </summary>
     public bool ShowEditorHints { get; set; } = true;
 
@@ -43,6 +44,22 @@ public sealed class RenderOptions
     /// unlike the drag zone, it IS visible in the game.
     /// </summary>
     public bool ShowNativeTabs { get; set; } = true;
+
+    /// <summary>
+    /// Draw the buttons the client puts on the window frame: close, move and
+    /// resize, from the package's <c>window_close</c>, <c>window_move</c> and
+    /// <c>resize_*</c> templates.
+    /// </summary>
+    public bool ShowChrome { get; set; } = true;
+
+    /// <summary>The control under the mouse, drawn in its highlighted state.</summary>
+    public XElement? Hovered { get; set; }
+
+    /// <summary>Is the mouse button held on <see cref="Hovered"/>?</summary>
+    public bool MouseDown { get; set; }
+
+    /// <summary>Check boxes that are ticked.</summary>
+    public HashSet<XElement> Checked { get; } = new();
 }
 
 /// <summary>One tab of a window (&lt;TabsDef&gt;&lt;Tab&gt;).</summary>
@@ -65,6 +82,24 @@ public sealed class RenderedElement
 
     /// <summary>Place in image pixels.</summary>
     public SKRect Bounds { get; internal set; }
+
+    /// <summary>
+    /// Right edge of what is on screen. Differs from <see cref="Bounds"/> where
+    /// the declared box says nothing about the pixels.
+    /// </summary>
+    internal float PaintedRight { get; set; }
+
+    /// <summary>The buttons of a &lt;TabsDef&gt;, relative to <see cref="Bounds"/>.</summary>
+    public IReadOnlyList<(string Id, SKRect Cell)> TabCells { get; internal set; } =
+        Array.Empty<(string, SKRect)>();
+
+    /// <summary>Which tab button is at this place in the image, or null.</summary>
+    public string? TabAt(float x, float y)
+    {
+        foreach (var (id, cell) in TabCells)
+            if (cell.Contains(x - Bounds.Left, y - Bounds.Top)) return id;
+        return null;
+    }
 
     /// <summary>Drawn? Hidden effect icons report false.</summary>
     public bool Visible { get; init; } = true;

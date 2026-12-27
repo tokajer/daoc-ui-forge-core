@@ -29,14 +29,15 @@ public static partial class ElementRenderer
 
         // Read the font name from the ORIGINAL template — it is about to be
         // replaced, and the replacement carries no font (original 1321).
-        string fontFromTpl = Xml.NameOf(Xml.Sub(tpl, "Font"));
+        var font = Xml.Sub(tpl, "Font");
+        string fontFromTpl = Xml.NameOf(font);
 
         // HorizontalResizeButtonTemplate does not draw itself; it points
         // through <Normal> at a HorizontalResizeImageTemplate.
         if (tpl is not null && tpl.Name.LocalName == "HorizontalResizeButtonTemplate")
         {
             double h0 = Num(Xml.Tx(tpl, "Height"));
-            string inner = First(tpl, "Normal", "NormalHighlit", "Pressed");
+            string inner = First(tpl, s.ButtonState, "Normal", "NormalHighlit", "Pressed");
             var res = s.Find(inner, "HorizontalResizeImageTemplate");
             if (res is not null) tpl = res;
             if (s.H == 0 && h0 != 0) s.H = h0;
@@ -90,7 +91,7 @@ public static partial class ElementRenderer
             TextDrawer.Draw(c, s.Fonts,
                 s.FontName.Length > 0 ? s.FontName : fontFromTpl,
                 s.Text, s.Box,
-                ColorOf(s.Def, "Color", TextDefault),
+                StateColor(s, font, ColorOf(s.Def, "Color", TextDefault)),
                 hAlign, vAlign, padL, padR);
         }
     }
@@ -152,7 +153,7 @@ public static partial class ElementRenderer
     /// </summary>
     private static void StaticFileImage(SKCanvas c, ElState s)
     {
-        Placeholders.ContentAtRuntime(c, s.Box);
+        if (s.Opt.ShowEditorHints) Placeholders.ContentAtRuntime(c, s.Box);
         s.ShowedSubstitute = true;
     }
 
@@ -220,7 +221,7 @@ public static partial class ElementRenderer
         {
             // Item and spell icons only come from the engine in the game.
             // Show a placeholder so grid and size stay judgeable.
-            Placeholders.ContentAtRuntime(c, s.Box);
+            if (s.Opt.ShowEditorHints) Placeholders.ContentAtRuntime(c, s.Box);
             s.ShowedSubstitute = true;
         }
         s.Drew |= drewInner;
