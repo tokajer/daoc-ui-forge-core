@@ -138,15 +138,22 @@ public static partial class ElementRenderer
         if (ctx.WindowId.Equals("chat", StringComparison.OrdinalIgnoreCase))
         {
             string cid = Xml.Tx(def, "ControlId");
+            if (!ctx.Options.ChatInput && cid is "1001" or "1002" or "1003" or "1004") s.Hidden = true;
             if (cid == "1002" || cid == "1003") { top = winH - s.H - 4; left = 50; s.W -= 50; }
             else if (cid == "1001") { top = winH - 22; left = 28; }
             else if (cid == "1004") { top = winH - 22; left = 6; }
             // The log fills the window down to 4 px above the input row, whatever
             // <Height> says (measured in an in-game screenshot, 2026-12-23).
-            else if (def.Name.LocalName == "ChatControlDef") s.H = Math.Max(0, winH - pos.Y - 24);
+            else if (def.Name.LocalName == "ChatControlDef") s.H = Math.Max(0, winH - pos.Y - (ctx.Options.ChatInput ? 24 : 4));
         }
 
         var spot = PlaceByClient(s);
+
+        // training_window has more rows than a character has specializations.
+        if (ctx.Options.ShowSampleData && s.Tag is "HorizontalSliderDef" or "ScalarLabelDef"
+            && SampleData.AdapterOf(def) is var level && level.StartsWith("spec_level", StringComparison.Ordinal)
+            && ctx.Reference.Texts.GetValueOrDefault(level.Replace("level", "name")) is "")
+            s.Hidden = true;
 
         // Read display text WITHOUT trimming: in DAoC packages leading
         // spaces are alignment, not an accident (see Xml.TxDisplay).
@@ -238,6 +245,8 @@ public static partial class ElementRenderer
         };
         result.Bounds = bounds;
         result.TabCells = s.TabCells;
+        result.Groups = s.Groups;
+        result.HiddenRows = s.HiddenRows;
         // What a label or a combo box really covers; the declared <Width> of a
         // label is often far wider than its text.
         result.PaintedRight = s.Tag is "LabelDef" or "ScalarLabelDef" or "ComboBoxDef"
@@ -512,6 +521,11 @@ public static partial class ElementRenderer
 
         /// <summary>Tab id and button, relative to the element.</summary>
         public List<(string Id, SKRect Cell)> TabCells { get; } = new();
+
+        /// <summary>Index and row of every visible tree group, relative to the element.</summary>
+        public List<(int Group, SKRect Cell)> Groups { get; } = new();
+
+        public int HiddenRows { get; set; }
 
         /// <summary>The texture state a button is drawn in, after its template tags.</summary>
         public string ButtonState

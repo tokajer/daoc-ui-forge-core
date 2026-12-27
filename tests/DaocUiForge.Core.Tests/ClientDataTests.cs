@@ -181,7 +181,10 @@ public class ClientDataTests
         Assert.Equal(plain.Bitmap.Height + 52, four.Bitmap.Height);
         Assert.Equal(ById(plain, "7")!.Bounds.Top + 52, ById(four, "7")!.Bounds.Top);
         Assert.Equal(ById(plain, "8")!.Bounds.Top, ById(four, "8")!.Bounds.Top);
-        Assert.Contains(four.Elements, e => Xml.Tx(e.Def, "Data") == "Four");
+        Assert.Equal(new[] { "Shift paging", "1", "2", "3", "4" },
+            four.Elements.Where(e => e.Def.Name == "CheckBoxDef").Select(e => Xml.Tx(e.Def, "Data")));
+        Assert.Equal(new[] { "Plain", "Alt", "Ctrl", "Shift" }, four.Elements.Where(e => e.Def.Name == "ComboBoxDef")
+            .Select(e => ClientData.ChoicesOf(e.Def, 1)!).Select(c => c.Items[c.Default]));
         // The window of the package itself stays as it is.
         Assert.Equal(3, pkg.Windows[0].Node.Elements("CheckBoxDef").Count());
     }
@@ -192,7 +195,7 @@ public class ClientDataTests
         var pkg = Pkg(Options(height: 620));
         Assert.False(FourthQuickbar.Fits(pkg.Windows[0].Node));
         using var r = Render(pkg, new RenderOptions { FourthQuickbar = true });
-        Assert.DoesNotContain(r.Elements, e => Xml.Tx(e.Def, "Data") == "Four");
+        Assert.DoesNotContain(r.Elements, e => FourthQuickbar.IsAdded(e.Def));
     }
 
     // --- inventory -------------------------------------------------------

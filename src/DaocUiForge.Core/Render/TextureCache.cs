@@ -23,11 +23,18 @@ public sealed class TextureCache : IDisposable
     private readonly Dictionary<string, SKBitmap?> _cache = new(StringComparer.Ordinal);
 
     /// <summary>Nearest neighbour rather than smoothing — sprites are pixel-exact.</summary>
-    private static readonly SKPaint NearestNeighbour = new()
+    private readonly SKPaint _nearestNeighbour = new()
     {
         FilterQuality = SKFilterQuality.None,
         IsAntialias = false,
     };
+
+    /// <summary>How opaque images are drawn, between 0 and 1.</summary>
+    internal float Alpha
+    {
+        get => _nearestNeighbour.ColorF.Alpha;
+        set => _nearestNeighbour.ColorF = new SKColorF(0, 0, 0, value);
+    }
 
     public TextureCache(Package pkg) => _pkg = pkg;
 
@@ -151,7 +158,7 @@ public sealed class TextureCache : IDisposable
         var tex = Resolve(texName);
         if (tex is null) return false;
 
-        canvas.DrawBitmap(tex, new SKRect(sx, sy, sx + sw, sy + sh), dst, NearestNeighbour);
+        canvas.DrawBitmap(tex, new SKRect(sx, sy, sx + sw, sy + sh), dst, _nearestNeighbour);
         return true;
     }
 

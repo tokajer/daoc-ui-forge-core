@@ -129,7 +129,11 @@
     "1021": {"default": 1, "items": ["Off", "Slow", "Medium", "Fast"]},
     "1022": {"default": 0, "items": ["All", "Self", "None"]},
     "1030": {"default": 1, "items": ["Off", "25%", "50%", "75%", "Full"]},
-    "1031": {"default": 0, "items": ["No Delay", "0.5 sec", "1.0 sec", "1.5 sec", "2.0 sec", "No Tooltips"]}
+    "1031": {"default": 0, "items": ["No Delay", "0.5 sec", "1.0 sec", "1.5 sec", "2.0 sec", "No Tooltips"]},
+    "key1": {"default": 0, "items": ["Plain", "Alt", "Ctrl", "Shift"]},
+    "key2": {"default": 1, "items": ["Plain", "Alt", "Ctrl", "Shift"]},
+    "key3": {"default": 2, "items": ["Plain", "Alt", "Ctrl", "Shift"]},
+    "key4": {"default": 3, "items": ["Plain", "Alt", "Ctrl", "Shift"]}
   },
   "maps": {
     "1": [["Albion", "r001"], ["Camelot Hills", "z000"], ["Salisbury Plains", "z001"], ["Black Mtns. South", "z002"], ["Black Mtns. North", "z003"], ["Dartmoor", "z004"], ["Cornwall", "z006"], ["Llyn Barfog", "z007"], ["Campacorentin Forest", "z008"], ["Avalon Marsh", "z009"], ["Lyonesse", "z010"], ["Forest Sauvage", "z011"], ["Snowdonia", "z012"], ["Pennine Mountains", "z014"], ["Hadrian's Wall", "z015"]],
@@ -142,7 +146,7 @@
     "help/update me!": "Help",
     "newquestjournal/No Quest Selected": "No quest selected."
   },
-  "ticked": ["options/1009", "options/1010", "options/1011", "options/1013", "options/1014", "options/1015", "options/1017", "options/1018", "options/1019", "options/1029", "keyconfig/1010", "keyconfig/1011"],
+  "ticked": ["chatconfig/1001", "chatconfig/1002", "chatconfig/1003", "chatconfig/1004", "chatconfig/1005", "chatconfig/1006", "chatconfig/1007", "chatconfig/1008", "chatconfig/1009", "chatconfig/1010", "chatconfig/1011", "chatconfig/1012", "chatconfig/1013", "chatconfig/1014", "chatconfig/1015", "options/1009", "options/1010", "options/1011", "options/1013", "options/1014", "options/1015", "options/1017", "options/1018", "options/1019", "options/1029", "options/quickbar1", "options/quickbar2", "options/quickbar3", "options/quickbar4", "keyconfig/1010", "keyconfig/1011"],
   "tooltips": {
     "18": "Attributes",
     "19": "Inventory",
@@ -214,5 +218,7 @@
     "161": "Battlegroup",
     "162": "/send [name of character]",
     "163": "/advice [name of advisor]"
-  }
+  },
+  "emotes": ["You smile happily.", "You burst into laughter!", "You roll on the floor laughing.", "You blow a kiss!", "You hug yourself.", "You blush.", "You give a round of applause!", "You cheer wildly!", "You look at yourself, clearly confused.", "You slap your head in confusion.", "You shrug.", "You ponder.", "You present.", "You induct everyone.", "You worship everything, and yet nothing.", "You bow.", "You beg to pick you.", "You give a firm salute.", "You salute.", "You point into the distance.", "You motion everyone onward.", "You raise your hand.", "You wave at everyone.", "You look into the distance.", "You look angrily around.", "You begin sobbing!", "You break into a sweat.", "You dismiss everyone.", "You make a rude gesture.", "You make a slapping motion.", "You make a taunting gesture.", "You make a throat slit motion.", "You yawn.", "You shiver.", "You wave away the local stench.", "You beg everyone.", "You make a beckoning motion.", "You make a surrendering gesture.", "You howl in victory!", "You flex!", "You bang on your shield!", "You bang on your shield!", "You curtsey gracefully.", "You begin dancing!", "You take a drink.", "You stagger.", "You nod your head yes.", "You shake your head no."],
+  "chatcolors": {"5001": 0, "5002": 8, "5003": 17, "5004": 4, "5005": 3, "5006": 6, "5007": 2, "5008": 9, "5009": 8, "5010": 0, "5011": 7, "5012": 1, "5013": 14, "5014": 23, "5015": 21, "5016": 3, "5017": 17, "5018": 0, "5019": 2, "5020": 10, "5021": 1, "5022": 10, "5023": 6, "5024": 2, "5025": 9, "5026": 4, "5027": 7, "5028": 17, "5029": 1, "5030": 8, "5031": 0}
 }

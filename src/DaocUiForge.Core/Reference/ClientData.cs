@@ -27,6 +27,8 @@ public static class ClientData
     private static readonly Dictionary<string, MapEntry[]> Maps = new();
     private static readonly Dictionary<string, string> Tooltips, Labels;
     private static readonly HashSet<string> Ticked;
+    private static readonly string[] Emotes;
+    private static readonly Dictionary<string, int> ChatColors;
 
     static ClientData()
     {
@@ -46,6 +48,8 @@ public static class ClientData
                 .Select(e => new MapEntry(e[0].GetString()!, e[1].GetString()!)).ToArray();
         Labels = root.GetProperty("labels").EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetString()!);
         Ticked = root.GetProperty("ticked").EnumerateArray().Select(e => e.GetString()!).ToHashSet();
+        ChatColors = root.GetProperty("chatcolors").EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetInt32());
+        Emotes = root.GetProperty("emotes").EnumerateArray().Select(e => e.GetString()!).ToArray();
         Tooltips = root.GetProperty("tooltips").EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetString()!);
     }
 
@@ -84,6 +88,23 @@ public static class ClientData
             _ => null,
         };
     }
+
+    /// <summary>
+    /// The colour a kind of message has in the chat settings, as the number of its
+    /// <c>index_color</c>; by the control id of its label there. Null for anything else.
+    /// </summary>
+    public static int? ChatColor(string windowId, string controlId) =>
+        WindowEvents.Normalize(windowId) == "chatconfig" && ChatColors.TryGetValue(controlId, out int color) ? color : null;
+
+    /// <summary>What a button of the emoticon window makes the chat say, or null for the riders' ones.</summary>
+    public static string? EmoteOf(XElement button) => Emote(button) is { } i ? Emotes.ElementAtOrDefault(i) : null;
+
+    /// <summary>The last row of the emoticons is for riders: dark and without effect on foot.</summary>
+    public static bool IsRiderEmote(XElement button) => Emote(button) >= Emotes.Length;
+
+    private static int? Emote(XElement button) =>
+        WindowEvents.Normalize(Xml.NameOf(button.Parent)) == "emoticon"
+        && int.TryParse(Xml.Tx(button, "ControlId"), out int id) && id >= 1000 ? id - 1000 : null;
 
     /// <summary>What the client writes into a label that names no adapter, found by control id or by its text.</summary>
     public static string? LabelOf(XElement def)

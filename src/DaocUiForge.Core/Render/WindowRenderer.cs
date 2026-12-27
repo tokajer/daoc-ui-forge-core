@@ -100,7 +100,7 @@ public static class WindowRenderer
         if (ctx.Extended)
         {
             declH += FourthQuickbar.Added;
-            kids.Add(FourthQuickbar.SwitchFor(node));
+            FourthQuickbar.Apply(node, kids);
         }
 
         var tabMap = CollectTabs(ctx, node, kids);
@@ -138,9 +138,14 @@ public static class WindowRenderer
         var rec = recorder.BeginRecording(
             new SKRect(-MaxSurface, -MaxSurface, MaxSurface, MaxSurface));
 
+        bool chat = nativeTabs.Count > 0;
+        void Fade(bool on) => (ctx.Textures.Alpha, ctx.Fonts.Alpha) = on && ctx.Options.Look is { } look
+            ? (look.WindowAlpha / 100f, look.FontAlpha / 100f) : (1f, 1f);
+
         foreach (var def in kids)
         {
             if (HiddenByTab(ctx, tabMap, def)) continue;
+            Fade(!chat || def.Name.LocalName == "ChatControlDef");
             // <Visible>false</Visible> hides an element (SetVisibleAction in the game).
             if (Xml.Tx(def, "Visible") == "false") continue;
 
@@ -160,6 +165,7 @@ public static class WindowRenderer
             }
         }
 
+        Fade(false);
         using var picture = recorder.EndRecording();
         recorder.Dispose();
 
@@ -191,6 +197,7 @@ public static class WindowRenderer
         var bmp = new SKBitmap(new SKImageInfo(bmpW, bmpH,
             SKColorType.Rgba8888, SKAlphaType.Premul));
         var closeBox = SKRect.Empty;
+        var tabCells = new List<(string, SKRect)>();
         using (var canvas = new SKCanvas(bmp))
         {
             canvas.Clear(SKColors.Transparent);
@@ -218,20 +225,23 @@ public static class WindowRenderer
                that real, declared content paint over it instead of being
                hidden under it; only the strip a window carries no such
                content for stays the placeholder's dashed boxes. */
-            if (ctx.NativeTabBandHeight > 0)
-            {
-                int active = ctx.Options.ActiveTab is { } want
-                    ? Math.Max(0, nativeTabs.FindIndex(n => n.Equals(want, StringComparison.OrdinalIgnoreCase)))
-                    : 0;
-                if (!DrawClientTabs(canvas, ctx, kids, nativeTabs, active, padL, padT))
-                    Placeholders.NativeTabBar(canvas, new SKRect(padL, padT,
-                        padL + (float)declW, padT + NativeTabBarHeight), nativeTabs, active);
-            }
+            var tabButton = Ingest.PackageLoader.FindTemplate(ctx.Package, "tab_button", "HorizontalResizeButtonTemplate");
+            if (tabButton?.Name.LocalName != "HorizontalResizeButtonTemplate") tabButton = null;
+            int active = ctx.Options.ActiveTab is { } want
+                ? Math.Max(0, nativeTabs.FindIndex(n => n.Equals(want, StringComparison.OrdinalIgnoreCase)))
+                : 0;
+            if (ctx.NativeTabBandHeight > 0 && tabButton is null)
+                Placeholders.NativeTabBar(canvas, new SKRect(padL, padT,
+                    padL + (float)declW, padT + NativeTabBarHeight), nativeTabs, active);
 
             canvas.Save();
             canvas.Translate(padL, padT);
             canvas.DrawPicture(picture);
             canvas.Restore();
+
+            // The client's own row, unlike the placeholder, is on top of the window.
+            if (ctx.NativeTabBandHeight > 0 && tabButton is not null)
+                DrawClientTabs(canvas, ctx, tabButton, kids, nativeTabs, active, padL, padT, Fade, tabCells);
 
             if (ctx.Options.ShowChrome)
             {
@@ -275,6 +285,7 @@ public static class WindowRenderer
                 kv => kv.Key, kv => (IReadOnlyList<string>)kv.Value, StringComparer.Ordinal),
             Chrome = ReadChrome(node),
             CloseBox = closeBox,
+            ChatTabs = tabCells,
             HasEffects = HasEffects(kids),
         };
     }
@@ -314,15 +325,12 @@ public static class WindowRenderer
     /// <summary>
     /// The native tab row drawn from the package's <c>tab_button</c> template, the
     /// name the client itself looks up. Padding, gap and the start at the chat log's
-    /// left edge are measured in game. False when the package has no such template.
+    /// left edge are measured in game.
     /// </summary>
-    private static bool DrawClientTabs(SKCanvas canvas, RenderContext ctx, List<XElement> kids,
-        List<string> names, int active, int padL, int padT)
+    private static void DrawClientTabs(SKCanvas canvas, RenderContext ctx, XElement button, List<XElement> kids,
+        List<string> names, int active, int padL, int padT, Action<bool> fade, List<(string Name, SKRect Cell)> cells)
     {
         const float TEXT_PADDING = 8, GAP = 2;
-
-        var button = Ingest.PackageLoader.FindTemplate(ctx.Package, "tab_button", "HorizontalResizeButtonTemplate");
-        if (button is null || button.Name.LocalName != "HorizontalResizeButtonTemplate") return false;
 
         var font = Xml.Sub(button, "Font");
         string fontName = Xml.NameOf(font, "TokaFontRegular10");
@@ -341,14 +349,15 @@ public static class WindowRenderer
             canvas.Save();
             canvas.Translate(x, padT);
             canvas.ClipRect(new SKRect(0, 0, width, (float)height));
+            fade(on);
             NineSlice.DrawTemplate(canvas, ctx.Textures, background, width, height);
             TextDrawer.DrawClientLine(canvas, ctx.Fonts, fontName, names[i], TEXT_PADDING / 2, textTop,
                 ColorOf(font, on ? "ColorPressed" : "ColorNormal", SKColors.White));
             canvas.Restore();
+            fade(false);
+            cells.Add((names[i], SKRect.Create(x, padT, width, (float)height)));
             x += width + GAP;
         }
-
-        return true;
     }
 
     /// <summary>
@@ -596,6 +605,9 @@ public sealed class RenderedWindow : IDisposable
 
     /// <summary>Place of the close button in the image; empty without one.</summary>
     public SKRect CloseBox { get; init; }
+
+    /// <summary>The buttons of the client's own tab row in the image, see <see cref="RenderOptions.ShowNativeTabs"/>.</summary>
+    public IReadOnlyList<(string Name, SKRect Cell)> ChatTabs { get; init; } = Array.Empty<(string, SKRect)>();
 
     /// <summary>
     /// Windows with effect icons or group colours. Only there does the state

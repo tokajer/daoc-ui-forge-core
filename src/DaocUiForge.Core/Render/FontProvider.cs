@@ -28,6 +28,9 @@ public sealed class FontProvider : IDisposable
 
     public FontProvider(Package pkg) => _pkg = pkg;
 
+    /// <summary>How opaque text is drawn, between 0 and 1.</summary>
+    internal float Alpha { get; set; } = 1;
+
     /// <summary>
     /// Font data for a name. When the package does not know the name it is
     /// guessed from the name itself, as in the original (e.g. "arial9").
@@ -36,6 +39,13 @@ public sealed class FontProvider : IDisposable
     {
         string key = (name ?? "").Trim();
         if (key.Length > 0 && _pkg.Fonts.TryGetValue(key, out var f)) return f;
+
+        // "TokaSmall@13": the font of that name at another size.
+        if (key.IndexOf('@') is > 0 and var at && int.TryParse(key.AsSpan(at + 1), out int size))
+        {
+            var named = Info(key[..at]);
+            return new FontRef { File = named.File, Height = size, Bold = named.Bold, LineHeight = named.LineHeight };
+        }
 
         // Fallback: read trailing digits as the height.
         int end = key.Length;

@@ -64,9 +64,43 @@ public class WindowEventsTests
     }
 
     [Theory]
+    [InlineData("stats_attributes_window", "1000", "command")]
+    [InlineData("stats_attributes_window", "1001", "options_window")]
+    [InlineData("stats_group_window", "1002", "minigroup_window")]
+    [InlineData("stats_group_window", "1001", null)]
+    public void AButtonWithoutAnEvent_IsKnownByItsControlId(string window, string id, string? target)
+    {
+        var pkg = Pkg(window, "command", "options_window", "minigroup_window");
+        var node = pkg.Windows.First(w => w.Id == window).Node;
+        node.Add(XElement.Parse($"<ButtonDef><ControlId>{id}</ControlId><OnClickEvent></OnClickEvent></ButtonDef>"));
+        Assert.Equal(target, WindowEvents.Target(pkg, node.Element("ButtonDef")!)?.Id);
+    }
+
+    [Theory]
     [InlineData("<ButtonDef><Label>CANCEL</Label></ButtonDef>", true)]
     [InlineData("<ButtonDef><Label>Craft</Label></ButtonDef>", false)]
     [InlineData("<LabelDef><Label>OK</Label></LabelDef>", false)]
     public void AcceptAndCancel_CloseTheirWindow(string xml, bool closes) =>
         Assert.Equal(closes, WindowEvents.Closes(XElement.Parse(xml)));
+
+    [Fact]
+    public void ARightClick_OpensTheMenuOfTheWindow()
+    {
+        var pkg = Pkg("default_context", "chat_context", "main_chat_context", "context_font_size");
+        var chat = XElement.Parse("<WindowTemplate><ContextTemplateName>chat_context</ContextTemplateName></WindowTemplate>");
+
+        Assert.Equal("main_chat_context", WindowEvents.ContextMenu(pkg, chat, true)?.Id);
+        Assert.Equal("chat_context", WindowEvents.ContextMenu(pkg, chat, false)?.Id);
+        Assert.Equal("default_context", WindowEvents.ContextMenu(pkg, new XElement("WindowTemplate"), false)?.Id);
+        Assert.Equal("context_font_size", WindowEvents.SubMenu(pkg, XElement.Parse("<ButtonDef><ControlId>1003</ControlId></ButtonDef>"))?.Id);
+        Assert.Null(WindowEvents.SubMenu(pkg, XElement.Parse("<ButtonDef><ControlId>1004</ControlId></ButtonDef>")));
+    }
+
+    [Fact]
+    public void OldWindows_NameTheirSuccessor()
+    {
+        Assert.Equal("training_window", WindowEvents.ReplacedBy("train"));
+        Assert.Equal("new_quest_journal", WindowEvents.ReplacedBy("Quest"));
+        Assert.Null(WindowEvents.ReplacedBy("training_window"));
+    }
 }

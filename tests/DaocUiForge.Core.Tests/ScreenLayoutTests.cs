@@ -60,6 +60,7 @@ public class ScreenLayoutTests
         Assert.Equal(new[] { "Main", "Group" }, places[0].Tabs);
         Assert.Equal((0, 908, (569, 168)), (places[0].X, places[0].Y, places[0].Size!.Value));
         Assert.Equal(new[] { "Combat" }, places[1].Tabs);
+        Assert.Equal(new WindowLook(58, 100, 12), places[0].Looks![1]);
     }
 
     [Theory]

@@ -14,8 +14,9 @@ public static class ScreenLayout
     /// <summary>One window of the block.</summary>
     /// <param name="Size">Set for a window the player has resized.</param>
     /// <param name="Tabs">The chat tabs sharing this window, empty for all others.</param>
+    /// <param name="Looks">The transparencies and the font size of each of these tabs.</param>
     public sealed record Place(string WindowId, int X, int Y, bool Open,
-        (int W, int H)? Size, IReadOnlyList<string> Tabs);
+        (int W, int H)? Size, IReadOnlyList<string> Tabs, IReadOnlyList<WindowLook>? Looks = null);
 
     /// <summary>Panel names that do not lead to their window by themselves.</summary>
     private static readonly Dictionary<string, string> Names = new(StringComparer.Ordinal)
@@ -136,7 +137,8 @@ public static class ScreenLayout
                 // Edges rather than sizes are scaled: stacked chats stay flush.
                 int x = (int)Math.Round(g.Key.X * sx), y = (int)Math.Round(g.Key.Y * sy);
                 int right = (int)Math.Round((g.Key.X + g.Key.W) * sx), bottom = (int)Math.Round((g.Key.Y + g.Key.H) * sy);
-                return new Place(win.Id, x, y, true, (right - x, bottom - y), g.Select(p => p.V[0]).ToList());
+                return new Place(win.Id, x, y, true, (right - x, bottom - y), g.Select(p => p.V[0]).ToList(),
+                    g.Select(p => new WindowLook(Int(p.V, 5) ?? 100, Int(p.V, 6) ?? 100, Int(p.V, 7) ?? 13)).ToList());
             })
             .ToList();
     }

@@ -45,14 +45,27 @@ public static class WindowEvents
         ["1005"] = "statsgroup",
     };
 
+    /// <summary>Buttons without an event, likewise known by window and control id.</summary>
+    private static readonly Dictionary<string, string> Buttons = new(StringComparer.Ordinal)
+    {
+        ["statsattributes/1000"] = "command",
+        ["statsattributes/1001"] = "options",
+        ["statsattributes/1028"] = "title",
+        ["statsgroup/1002"] = "minigroup",
+        ["statsgroup/1005"] = "groupbuffs",
+        ["statsgroup/1006"] = "casualgroupfinder",
+        ["statsgroup/1007"] = "groupoptions",
+    };
+
     /// <summary>The window a click on this element shows or hides, or null.</summary>
     public static WindowDef? Target(Package pkg, XElement def)
     {
         string ev = XmlEdit.EventOf(def), key = Normalize(ev);
         if (key.Length == 0)
         {
-            if (Normalize(Xml.NameOf(def.Parent)) != "statsindex"
-                || !IndexTabs.TryGetValue(Xml.Tx(def, "ControlId"), out key!)) return null;
+            string window = Normalize(Xml.NameOf(def.Parent)), id = Xml.Tx(def, "ControlId");
+            if (!(window == "statsindex" ? IndexTabs.TryGetValue(id, out key!)
+                : Buttons.TryGetValue($"{window}/{id}", out key!))) return null;
         }
 
         if (Aliases.TryGetValue(key, out string? alias)) key = alias;
@@ -89,6 +102,43 @@ public static class WindowEvents
     public static bool Closes(XElement def) =>
         def.Name.LocalName is "ButtonDef" or "HorizontalResizeButtonDef"
         && Xml.Tx(def, "Label").ToLowerInvariant() is "ok" or "cancel" or "close" or "accept" or "decline";
+
+    /// <summary>
+    /// The window the client uses instead of this one, or null. Packages still carry
+    /// these two; the client has no window of that name any more.
+    /// </summary>
+    public static string? ReplacedBy(string windowId) => windowId.ToLowerInvariant() switch
+    {
+        "train" => "training_window",
+        "quest" => "new_quest_journal",
+        _ => null,
+    };
+
+    /// <summary>
+    /// The context menu a right click on a window opens. The main tab of the chat
+    /// has its own, because it can be neither deleted nor renamed.
+    /// </summary>
+    public static WindowDef? ContextMenu(Package pkg, XElement window, bool mainChat)
+    {
+        string name = Xml.Tx(window, "ContextTemplateName");
+        if (mainChat && name == "chat_context") name = "main_chat_context";
+        if (name.Length == 0) name = "default_context";
+        return pkg.Windows.FirstOrDefault(w => w.Id.Equals(name, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>The menu that opens beside an entry of a context menu; the client knows them by control id.</summary>
+    public static WindowDef? SubMenu(Package pkg, XElement entry)
+    {
+        string? name = Xml.Tx(entry, "ControlId") switch
+        {
+            "1000" => "context_window_alpha",
+            "1001" => "context_font_alpha",
+            "1003" => "context_font_size",
+            "1007" => "context_default_channel",
+            _ => null,
+        };
+        return name is null ? null : pkg.Windows.FirstOrDefault(w => w.Id.Equals(name, StringComparison.OrdinalIgnoreCase));
+    }
 
     internal static string Normalize(string name)
     {

@@ -127,6 +127,11 @@ public static partial class ElementRenderer
         if (s.W == 0) hAlign = HAlign.Start;
 
 
+        string id = Xml.Tx(s.Def, "ControlId");
+        if (s.Opt.ShowSampleData && ClientData.ChatColor(s.Ctx.WindowId, id) is { } picked
+            && RefColor(s.Ctx.Reference.Colors, "index_color_" + s.Opt.ChatColors.GetValueOrDefault(id, picked)) is { } tint
+            && TryHex(tint, out var kind)) col = kind;
+
         // Sample values a little paler (opacity:.92 in the original).
         if (fromSample) col = col.WithAlpha((byte)(col.Alpha * 235 / 255));
 
@@ -208,7 +213,7 @@ public static partial class ElementRenderer
         if (!drewBg && s.Opt.ShowEditorHints)
         {
             Placeholders.Fill(c, s.Box, Placeholders.PanelDark);
-            Placeholders.Border(c, s.Box, Placeholders.Brass(56));
+            Placeholders.Border(c, s.Box, Placeholders.Neutral(56));
             s.ShowedSubstitute = true;
         }
         s.Drew |= drewBg;
@@ -230,8 +235,11 @@ public static partial class ElementRenderer
         var tf = Xml.Sub(tpl, "TextFont");
         // An empty name is a list of icons without text, as for the pulsing spells.
         bool named = s.FontName.Length > 0 || Xml.Sub(tf, "Name") is null || Xml.NameOf(tf).Length > 0;
-        string fn = s.FontName.Length > 0 ? s.FontName : Xml.NameOf(tf, "TokaFontRegular10");
-        var col = ColorOf(tf, "ColorNormal", TextDefault);
+        bool tree = s.Tag == "TreeControlDef";
+        string fn = s.FontName.Length > 0 ? s.FontName
+            : tree ? First(tpl, "FontName") : Xml.NameOf(tf, "TokaFontRegular10");
+        if (fn.Length == 0) fn = "TokaFontRegular10";
+        var col = tree ? ColorOf(tpl, "FontColor", TextDefault) : ColorOf(tf, "ColorNormal", TextDefault);
         // The packages keep the offsets inside <TextFont>.
         double tlo = Num(First(tf, "TextLeftOffset")) + Num(Xml.Tx(tpl, "TextLeftOffset"));
         double tto = Num(First(tf, "TextTopOffset")) + Num(Xml.Tx(tpl, "TextTopOffset"));
@@ -239,13 +247,15 @@ public static partial class ElementRenderer
         /* Measured in game on merchant, key_config and title: the pitch is one
            text line plus <LinePadding>, whatever the icon's height (16 px icons
            in 18 px rows), and the first row starts one <LinePadding> down. */
-        double rowH = TextDrawer.ClientLineHeight(s.Fonts, fn) + lp;
+        // A tree goes by its icon instead (stats_spells: 16 px icons in 17 px rows).
+        double rowH = (tree && ih > 0 ? ih : TextDrawer.ClientLineHeight(s.Fonts, fn)) + lp;
         if (rowH <= 0) return;
 
         // keep the scroll bar space on the right free
         double sb = Flag(tpl, "DrawScroll") ? 8 : 0;
-        double top = headH + lp + tto;
-        int rows = (int)Math.Max(0, Math.Floor((s.H - top) / rowH));
+        double top = tree ? Num(Xml.Tx(tpl, "OffsetY")) : headH + lp + tto;
+        // The last row needs no padding below it.
+        int rows = (int)Math.Max(0, Math.Floor((s.H - top + lp) / rowH));
 
         /* <AlternateRowName>/<SelectedRowName> are HorizontalResizeImage
            templates laid under every other row and under the selected one.
@@ -267,7 +277,7 @@ public static partial class ElementRenderer
         double c1w = Num(Xml.Tx(s.Def, "Column1Width"), double.NaN);
         double c2o = Num(Xml.Tx(s.Def, "Column2Offset"), double.NaN);
         double c2w = Num(Xml.Tx(s.Def, "Column2Width"), double.NaN);
-        bool hasCols = s.Tag == "TreeControlDef" && !double.IsNaN(c1o) && !double.IsNaN(c1w);
+        bool hasCols = tree && !double.IsNaN(c1o) && !double.IsNaN(c1w);
 
         string list = SampleData.AdapterOf(s.Def);
         string[]? lines = s.Ctx.Reference.Texts.ContainsKey(list)
@@ -275,8 +285,23 @@ public static partial class ElementRenderer
         if (lines is [""]) lines = Array.Empty<string>();
         int[] starts = s.Ctx.Reference.Columns.GetValueOrDefault(list) ?? new[] { 0 };
 
-        for (int r = 0; r < Math.Min(rows, lines?.Length ?? 6); r++)
+        var shown = (lines ?? Enumerable.Range(1, 6).Select(i => $"Entry {i}\tValue {i}")).Select(ListRow.Parse).ToList();
+        if (tree && lines is not null)
         {
+            int group = -1;
+            shown = shown.Where(row =>
+            {
+                if (row.Icon is not null) return IsOpen(s, group);
+                row.Group = ++group;
+                return true;
+            }).ToList();
+        }
+        s.HiddenRows = lines is null ? 0 : Math.Max(0, shown.Count - rows);
+        int first = Math.Min(s.HiddenRows, s.Opt.Scrolled.GetValueOrDefault(s.Def));
+
+        for (int r = 0; r < Math.Min(rows, shown.Count - first); r++)
+        {
+            var row = shown[first + r];
             double y = top + r * rowH;
 
             // Row 0 stands for the selected one, every other row after it for
@@ -295,7 +320,22 @@ public static partial class ElementRenderer
                 }
             }
 
-            if (iw > 0 && ih > 0)
+            if (row.Group is { } index)
+            {
+                s.Groups.Add((index, SKRect.Create(0, (float)y, (float)(s.W - sb), (float)rowH)));
+                TreeGroup(c, s, s.Find(Xml.Tx(tpl, "CheckBoxTemplate"), "CheckBoxTemplate"), row.Cells[0], y, IsOpen(s, index));
+                continue;
+            }
+
+            // A row with an icon keeps 16 px for it even in a list that names no template.
+            double iconW = row.Icon is not null && iw == 0 ? 16 : iw;
+            if (row.Icon is not null)
+            {
+                var cell = SKRect.Create((float)(tree && hasCols ? c1o : cp), (float)y, (float)iconW, (float)(ih > 0 ? ih : 16));
+                if (row.Icon.Length > 0 && !GameIcon.Draw(c, s.Ctx, row.Icon, cell) && s.Opt.ShowEditorHints)
+                    Placeholders.ContentAtRuntimeCell(c, cell, 71);
+            }
+            else if (iw > 0 && ih > 0 && lines is null)
             {
                 var cell = new SKRect((float)cp, (float)y, (float)(cp + iw), (float)(y + ih));
                 c.Save();
@@ -313,48 +353,94 @@ public static partial class ElementRenderer
                     (float)(left + width), (float)(y + rowH - lp));
                 c.Save();
                 c.ClipRect(box);
-                TextDrawer.Draw(c, s.Fonts, fn, text, box, col, HAlign.Start, VAlign.Top);
+                TextDrawer.Draw(c, s.Fonts, fn, text, box, row.Lit ? ColorOf(tf, "ColorHighlit", col) : col, HAlign.Start, VAlign.Top);
                 c.Restore();
             }
 
-            string[] cells = lines?[r].Split('\t') ?? new[] { "Entry " + (r + 1), "Value " + (r + 1) };
+            string[] cells = row.Cells;
 
             if (hasCols)
             {
                 // column 2 ends at the list edge at the latest (minus the scroll bar)
-                Cell(c1o, Math.Min(c1w, Math.Max(0, s.W - c1o - sb)), cells[0]);
-                if (cells.Length > 1 && !double.IsNaN(c2o) && !double.IsNaN(c2w) && c2o < s.W - sb)
-                    Cell(c2o, Math.Min(c2w, Math.Max(0, s.W - c2o - sb)), cells[1]);
+                // and both stand behind the icon
+                double at1 = c1o + iconW + Num(Xml.Tx(tpl, "TextOffset")), at2 = c2o + iconW;
+                string name = cells[0];
+                // The client leaves out the letters that do not fit, rather than cutting one in half.
+                while (name.Length > 0 && TextDrawer.ClientWidth(s.Fonts, fn, name) > c1w) name = name[..^1];
+                Cell(at1, Math.Max(0, s.W - at1 - sb), name);
+                if (cells.Length > 1 && !double.IsNaN(c2o) && !double.IsNaN(c2w) && at2 < s.W - sb)
+                    Cell(at2, Math.Min(c2w, Math.Max(0, s.W - at2 - sb)), cells[1]);
             }
             else
             {
-                double indent = cp + (iw > 0 ? iw + 2 : 0) + tlo;
+                double indent = cp + (iconW > 0 ? iconW + 2 : 0) + tlo;
                 for (int i = 0; i < Math.Min(cells.Length, starts.Length); i++)
                     Cell(indent + starts[i], Math.Max(0, s.W - indent - starts[i] - sb), cells[i]);
             }
         }
 
-        if (sb > 0 && DrawScrollbar(c, s, tpl, headH)) return;
+        // The bar only appears when there is something to scroll to.
+        if (lines is not null && s.HiddenRows == 0) return;
+        if ((sb > 0 || tree) && DrawScrollbar(c, s, tpl, headH,
+                lines is null ? 0.6 : rows / (double)shown.Count, first / (double)Math.Max(1, s.HiddenRows))) return;
 
         if (sb > 0 && s.Opt.ShowEditorHints)
         {
             var bar = new SKRect((float)(s.W - sb), 0, (float)s.W, (float)s.H);
-            Placeholders.Fill(c, bar, Placeholders.Brass(26));
+            Placeholders.Fill(c, bar, Placeholders.Neutral(26));
             using var p = new SKPaint
             {
-                Color = Placeholders.Brass(56), IsStroke = true, StrokeWidth = 1,
+                Color = Placeholders.Neutral(56), IsStroke = true, StrokeWidth = 1,
             };
             c.DrawLine(bar.Left + 0.5f, 0, bar.Left + 0.5f, (float)s.H, p);
         }
     }
 
+    /// <summary>One line of a list, see the notes on demo.json in <see cref="ReferenceData"/>.</summary>
+    private sealed record ListRow(string? Icon, bool Lit, string[] Cells)
+    {
+        /// <summary>Set for the heading of a tree group.</summary>
+        public int? Group { get; set; }
+
+        public static ListRow Parse(string line)
+        {
+            int bar = line.StartsWith('#') ? line.IndexOf('|') : -1;
+            string? icon = bar > 0 ? line[1..bar] : null;
+            bool lit = icon?.StartsWith('!') == true;
+            return new ListRow(lit ? icon![1..] : icon, lit, line[(bar + 1)..].Split('\t'));
+        }
+    }
+
+    private static bool IsOpen(ElState s, int group) => group == 0 != s.Opt.Toggled.Contains((s.Def, group));
+
+    /// <summary>
+    /// The heading of a tree group: a check box to the client, ticked while the
+    /// group is closed. That gives an open one its bright icon and the normal colour.
+    /// </summary>
+    private static void TreeGroup(SKCanvas c, ElState s, XElement? box, string name, double y, bool open)
+    {
+        var size = Pt(box, "Size") ?? new SKPoint(16, 16);
+        var font = Xml.Sub(box, "Font");
+        var offset = Pt(font, "TextOffset") ?? new SKPoint(size.X + 3, 0);
+        string state = open ? "Normal" : "Pressed";
+
+        c.Save();
+        c.Translate(0, (float)y);
+        NineSlice.DrawArea(c, s.Tex, box, size.X, size.Y, state);
+        TextDrawer.Draw(c, s.Fonts, Xml.NameOf(font, "TokaFontRegular10"), name,
+            SKRect.Create(offset.X, offset.Y, (float)s.W - offset.X, size.Y),
+            ColorOf(font, "Color" + state, TextDefault), HAlign.Start, VAlign.Top);
+        c.Restore();
+    }
+
     /// <summary>
     /// The scroll bar of a list, from &lt;ScrollbarTemplate&gt;: gutter and thumb,
     /// right-aligned, between the two buttons. Placement measured in game on the
-    /// merchant list. How long the thumb is depends on the run-time content; the
-    /// preview shows it at 60 %. False when the package has no thumb template.
+    /// merchant list. The thumb is as long as the part of the rows that is visible.
+    /// False when the package has no thumb template.
     /// </summary>
-    private static bool DrawScrollbar(SKCanvas c, ElState s, XElement? tpl, double headH)
+    private static bool DrawScrollbar(SKCanvas c, ElState s, XElement? tpl, double headH,
+        double part, double at)
     {
         var bar = s.Find(Xml.Tx(tpl, "ScrollbarTemplate"), "VerticalScrollbarTemplate");
         var thumb = s.Find(Xml.Tx(bar, "ThumbVResizeTemplate"), "VerticalResizeImageTemplate");
@@ -372,7 +458,9 @@ public static partial class ElementRenderer
         c.Translate((float)x, (float)top);
         var gutter = s.Find(Xml.Tx(bar, "GutterVResizeTemplate"), "VerticalResizeImageTemplate");
         if (gutter is not null) NineSlice.DrawVResize(c, s.Tex, gutter, width, length);
-        NineSlice.DrawVResize(c, s.Tex, thumb, width, Math.Floor(length * 0.6));
+        double size = Math.Max(8, Math.Floor(length * part));
+        c.Translate(0, (float)Math.Floor((length - size) * at));
+        NineSlice.DrawVResize(c, s.Tex, thumb, width, size);
         c.Restore();
         return true;
     }
@@ -503,7 +591,7 @@ public static partial class ElementRenderer
             if (s.Opt.ShowEditorHints)
             {
                 Placeholders.Fill(c, s.Box, new SKColor(8, 10, 14, 128));
-                Placeholders.Border(c, s.Box, Placeholders.Brass(56));
+                Placeholders.Border(c, s.Box, Placeholders.Neutral(56));
             }
             s.ShowedSubstitute = true;
         }
@@ -613,21 +701,31 @@ public static partial class ElementRenderer
 
         string fn = s.FontName.Length > 0 ? s.FontName : First(tpl, "FontName", "Font");
         if (fn.Length == 0) fn = "TokaFontRegular11";
+        if (s.Opt.Look is { } look) fn += "@" + look.FontSize;
 
         float rowH = TextDrawer.ClientLineHeight(s.Fonts, fn) + (float)Num(Xml.Tx(s.Def, "LinePadding"));
         var off = Pt(s.Def, "TextOffset") ?? new SKPoint(4, 2);
         var box = new SKRect(off.X, 0, (float)s.W - off.X, (float)s.H - off.Y);
         if (box.Width <= 0 || box.Height <= 0) return;
 
+        // The client indents what it breaks onto the next line by one space.
+        var rows = lines.Concat(s.Opt.ChatLines).Select(SplitChatColor)
+            .SelectMany(l => TextDrawer.Wrap(s.Fonts, fn, l.Text, box.Width).Split('\n')
+                .Select((t, i) => (Text: i == 0 ? t : " " + t, l.Color)))
+            .ToList();
+        int visible = (int)(box.Bottom / rowH);
+        s.HiddenRows = Math.Max(0, rows.Count - visible);
+        int back = Math.Clamp(s.Opt.Scrolled.GetValueOrDefault(s.Def), 0, s.HiddenRows);
+
         c.Save();
         c.ClipRect(box);
         float y = box.Bottom - rowH;
-        for (int i = lines.Count - 1; i >= 0 && y >= 0; i--, y -= rowH)
-        {
-            var (text, col) = SplitChatColor(lines[i]);
-            TextDrawer.DrawClientLine(c, s.Fonts, fn, text, box.Left, y, col);
-        }
+        for (int i = rows.Count - 1 - back; i >= 0 && y >= 0; i--, y -= rowH)
+            TextDrawer.DrawClientLine(c, s.Fonts, fn, rows[i].Text, box.Left, y, rows[i].Color);
         c.Restore();
+
+        if (s.HiddenRows > 0)
+            DrawScrollbar(c, s, tpl, 0, visible / (double)rows.Count, 1 - back / (double)s.HiddenRows);
     }
 
     /// <summary>Split off a leading <c>~RRGGBB</c> (original line 1731).</summary>

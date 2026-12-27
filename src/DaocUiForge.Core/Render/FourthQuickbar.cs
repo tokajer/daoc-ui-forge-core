@@ -6,9 +6,10 @@ using static DaocUiForge.Core.Render.RenderMath;
 namespace DaocUiForge.Core.Render;
 
 /// <summary>
-/// The Eden client's switch for a fourth quickbar in the options window. It is
-/// added at run time, and only to a window of exactly this layout: everything
-/// below the three switches moves down and the window grows by as much.
+/// The Eden client's four quickbars in the options window. At run time, and only
+/// in a window of exactly this layout, the three switches give way to four, each
+/// with a list for its key, and one for paging with Shift. Everything below
+/// moves down and the window grows by as much.
 /// </summary>
 public static class FourthQuickbar
 {
@@ -21,7 +22,27 @@ public static class FourthQuickbar
         ("1017", "170", "One", "35"), ("1018", "215", "Two (Alt)", "70"), ("1019", "290", "Three (Ctrl)", "70"),
     };
 
+    /// <summary>
+    /// The added controls, measured against the running game. They hang below an
+    /// element of their own, so the client data finds them by window and id.
+    /// </summary>
+    private static readonly XElement Controls = XElement.Parse($"""
+        <Added><Name>options_window</Name>
+          {Box("shiftpaging", 218, 485, "Shift paging", 80)}
+          {Box("quickbar1", 22, 507, "1", 15)}{List("key1", 52, 503)}
+          {Box("quickbar2", 201, 507, "2", 15)}{List("key2", 231, 503)}
+          {Box("quickbar3", 22, 531, "3", 15)}{List("key3", 52, 527)}
+          {Box("quickbar4", 201, 531, "4", 15)}{List("key4", 231, 527)}
+        </Added>
+        """);
+
     private static readonly ConditionalWeakTable<XElement, XElement> Extra = new();
+
+    private static string Box(string id, int x, int y, string label, int width) =>
+        $"<CheckBoxDef><ControlId>{id}</ControlId><Position><X>{x}</X><Y>{y}</Y></Position><TemplateName>generic_check</TemplateName><Data>{label}</Data><LabelWidth>{width}</LabelWidth></CheckBoxDef>";
+
+    private static string List(string id, int x, int y) =>
+        $"<ComboBoxDef><ControlId>{id}</ControlId><Position><X>{x}</X><Y>{y}</Y></Position><TemplateName>options_combobox</TemplateName></ComboBoxDef>";
 
     /// <summary>Does the options window have the layout the client extends?</summary>
     public static bool Fits(XElement window) =>
@@ -35,20 +56,20 @@ public static class FourthQuickbar
     private static XElement? Switch(XElement window, string id) =>
         window.Elements("CheckBoxDef").FirstOrDefault(e => Xml.Tx(e, "ControlId") == id);
 
-    /// <summary>The additional switch, the same one every time so that it keeps its tick.</summary>
-    internal static XElement SwitchFor(XElement window) => Extra.GetValue(window, w =>
+    /// <summary>Swap the switches of the package for the client's, the same ones every time so that they keep their state.</summary>
+    internal static void Apply(XElement window, List<XElement> kids)
     {
-        var box = new XElement(Switch(w, "1017")!);
-        box.Element("ControlId")!.Value = "";
-        box.Element("Position")!.Element("Y")!.Value = (Row + 21).ToString();
-        box.Element("Data")!.Value = "Four";
-        return box;
-    });
+        foreach (var s in Switches) kids.Remove(Switch(window, s.Id)!);
+        kids.AddRange(Extra.GetValue(window, _ => new XElement(Controls)).Elements().Skip(1));
+    }
+
+    /// <summary>Is this one of the client's own controls, which no file contains?</summary>
+    public static bool IsAdded(XElement def) => def.Parent?.Name.LocalName == "Added";
 
     /// <summary>How far the client moves an element down.</summary>
     internal static int Shift(XElement def)
     {
-        if (def.Parent is null || Pt(def, "Position") is not { } p || p.Y < RowEnd) return 0;
+        if (IsAdded(def) || Pt(def, "Position") is not { } p || p.Y < RowEnd) return 0;
         var align = Xml.Sub(def, "Alignment");
         return Xml.Tx(align, "OffsetBottom") == "true" || Xml.Tx(align, "Bottom") == "true" ? 0 : Added;
     }

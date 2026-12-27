@@ -41,6 +41,12 @@ public sealed class ReferenceData
     /// <summary>The column captions of a list, by adapter, each with its place.</summary>
     public IReadOnlyDictionary<string, (string Caption, int X)[]> Headers { get; }
 
+    /// <summary>
+    /// What an icon shows, by adapter, or by window and ControlId
+    /// (<c>mini_info/2000</c>). The codes are those of <see cref="Render.GameIcon"/>.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> Icons { get; }
+
     private ReferenceData(
         IReadOnlyDictionary<string, string> current,
         IReadOnlyDictionary<string, string> max,
@@ -49,11 +55,12 @@ public sealed class ReferenceData
         IReadOnlyDictionary<string, string> events,
         IReadOnlyDictionary<string, IReadOnlyList<string>> buffers,
         IReadOnlyDictionary<string, int[]> columns,
-        IReadOnlyDictionary<string, (string, int)[]> headers)
+        IReadOnlyDictionary<string, (string, int)[]> headers,
+        IReadOnlyDictionary<string, string> icons)
     {
         Current = current; Max = max; Texts = texts;
         Colors = colors; Events = events; Buffers = buffers;
-        Columns = columns; Headers = headers;
+        Columns = columns; Headers = headers; Icons = icons;
     }
 
     /// <summary>
@@ -76,7 +83,7 @@ public sealed class ReferenceData
 
         return new ReferenceData(
             Merge(Current, current), Merge(Max, max), Merge(Texts, texts),
-            Colors, Events, Buffers, Columns, Headers);
+            Colors, Events, Buffers, Columns, Headers, Icons);
     }
 
     private static IReadOnlyDictionary<string, string> Merge(
@@ -141,13 +148,18 @@ public sealed class ReferenceData
             colors, events, buffers,
             demo.columns,
             demo.headers.ToDictionary(kv => kv.Key,
-                kv => kv.Value.Select(h => (h[0].GetString()!, h[1].GetInt32())).ToArray()));
+                kv => kv.Value.Select(h => (h[0].GetString()!, h[1].GetInt32())).ToArray()),
+            demo.icons);
     }
 
     /// <summary>
     /// The shape of demo.json. A list is a text: one line per row, tabs between the
-    /// columns. <c>{adapter}</c> inside a text stands for that adapter's value.
+    /// columns. <c>{adapter}</c> inside a text stands for that adapter's value. A row
+    /// may start with <c>#icon|</c>: the space of an icon and which one, if any, with
+    /// <c>!</c> in front for the highlighted text colour. In a tree the rows without
+    /// it are the groups.
     /// </summary>
     private sealed record Demo(Dictionary<string, string> s, Dictionary<string, string> t, Dictionary<string, string> colors,
-        Dictionary<string, int[]> columns, Dictionary<string, JsonElement[][]> headers);
+        Dictionary<string, int[]> columns, Dictionary<string, JsonElement[][]> headers,
+        Dictionary<string, string> icons);
 }

@@ -31,6 +31,9 @@ public sealed class RenderContext : IDisposable
     public ReferenceData Reference { get; set; }
     public RenderOptions Options { get; }
 
+    /// <summary>The icons put together so far, by code; see <see cref="GameIcon"/>.</summary>
+    internal Dictionary<string, SkiaSharp.SKBitmap?> Icons { get; } = new();
+
     /// <summary>
     /// Actual content extent of the window. Elements carrying
     /// &lt;GrowWidth&gt;/&lt;GrowHeight&gt; grow up to here. Set by
@@ -102,6 +105,8 @@ public sealed class RenderContext : IDisposable
 
     public void Dispose()
     {
+        foreach (var icon in Icons.Values) icon?.Dispose();
+        Icons.Clear();
         Textures.Dispose();
         Fonts.Dispose();
     }

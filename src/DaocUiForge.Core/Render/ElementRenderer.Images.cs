@@ -38,7 +38,9 @@ public static partial class ElementRenderer
         if (tpl is not null && tpl.Name.LocalName == "HorizontalResizeButtonTemplate")
         {
             double h0 = Num(Xml.Tx(tpl, "Height"));
-            string inner = First(tpl, s.ButtonState, "Normal", "NormalHighlit", "Pressed");
+            // An empty <Normal> means the button has no face of its own until the mouse is on it.
+            string inner = First(tpl, s.ButtonState, "Normal");
+            s.Drew |= inner.Length == 0;
             var res = s.Find(inner, "HorizontalResizeImageTemplate");
             if (res is not null) tpl = res;
             if (s.H == 0 && h0 != 0) s.H = h0;
@@ -50,7 +52,14 @@ public static partial class ElementRenderer
         // Composite buttons (emoticons, say) additionally carry an icon from
         // <ImageAreaTemplateName>, offset by <ImageOffset>.
         string iconName = Xml.Tx(s.Def, "ImageAreaTemplateName");
-        if (iconName.Length > 0 && iconName != "none")
+        // The choices of a menu all declare the tick; the client shows the one that counts.
+        string? chosen = !s.Opt.ShowSampleData ? null : Xml.Tx(s.Def, "OnClickEvent") switch
+        {
+            "ContextSetFontSize" => s.Opt.MenuLook.FontSize.ToString(),
+            "ContextSetDefaultChannel" => s.Opt.MenuLook.Channel,
+            _ => null,
+        };
+        if (iconName.Length > 0 && iconName != "none" && (chosen is null || chosen == s.Text))
         {
             var iTpl = s.Find(iconName, "ImageAreaTemplate", "IconTemplate");
             var isz = Pt(iTpl, "Size");
@@ -63,7 +72,15 @@ public static partial class ElementRenderer
             c.ClipRect(new SKRect((float)io.X, (float)iy,
                 (float)(io.X + iw), (float)(iy + ih)));
             c.Translate((float)io.X, (float)iy);
-            s.Drew |= NineSlice.DrawArea(c, s.Tex, iTpl, iw, ih);
+            if (ClientData.IsRiderEmote(s.Def))
+            {
+                using var filter = SKColorFilter.CreateLighting(new SKColor(76, 76, 76), SKColors.Black);
+                using var dark = new SKPaint { ColorFilter = filter };
+                c.SaveLayer(dark);
+                s.Drew |= NineSlice.DrawArea(c, s.Tex, iTpl, iw, ih);
+                c.Restore();
+            }
+            else s.Drew |= NineSlice.DrawArea(c, s.Tex, iTpl, iw, ih);
             c.Restore();
         }
 
@@ -75,7 +92,8 @@ public static partial class ElementRenderer
             bool On(string k) => la is not null && Flag(la, k);
             double ind = Num(Xml.Tx(s.Def, "LabelIndent"));
 
-            var hAlign = HAlign.Center;
+            // A block that says nothing about the horizontal means left, as in the chat's menus.
+            var hAlign = la is null ? HAlign.Center : HAlign.Start;
             var vAlign = VAlign.Center;
             if (On("TopLeft")) { hAlign = HAlign.Start; vAlign = VAlign.Top; }
             if (On("EndAligned") || On("Right")) hAlign = HAlign.End;
@@ -122,7 +140,7 @@ public static partial class ElementRenderer
             double w = s.W != 0 ? s.W : 16, h = s.H != 0 ? s.H : 16;
             if (ZoneMap(s) is { } map)
             {
-                using var smooth = new SKPaint { FilterQuality = SKFilterQuality.Medium };
+                using var smooth = new SKPaint { FilterQuality = SKFilterQuality.Medium, ColorF = new SKColorF(0, 0, 0, s.Tex.Alpha) };
                 c.DrawBitmap(map, new SKRect(0, 0, (float)w, (float)h), smooth);
                 s.Drew = true;
                 return;
@@ -236,6 +254,16 @@ public static partial class ElementRenderer
             if (s.W == 0) s.W = size?.X ?? (isz != 0 ? isz : 16);
             if (s.H == 0) s.H = size?.Y ?? (isz != 0 ? isz : 16);
             drewInner = NineSlice.DrawArea(c, s.Tex, tpl, s.W, s.H);
+
+            var icons = s.Ctx.Reference.Icons;
+            if (s.Opt.ShowSampleData
+                && (icons.TryGetValue(SampleData.AdapterOf(s.Def), out string? code)
+                    || icons.TryGetValue($"{s.Ctx.WindowId}/{Xml.Tx(s.Def, "ControlId")}", out code)))
+            {
+                // Without a code the game shows nothing there either.
+                if (code.Length == 0) { s.ShowedSubstitute = true; return; }
+                drewInner |= GameIcon.Draw(c, s.Ctx, code, s.Box);
+            }
         }
 
         if (!drewInner)

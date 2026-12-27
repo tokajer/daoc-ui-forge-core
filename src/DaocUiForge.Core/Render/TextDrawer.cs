@@ -39,7 +39,7 @@ internal static class TextDrawer
         {
             Typeface = fonts.Typeface(fontName),
             TextSize = fonts.SizePx(fontName),
-            Color = color,
+            Color = Faded(fonts, color),
             IsAntialias = true,
         };
 
@@ -93,6 +93,9 @@ internal static class TextDrawer
         using var paint = new SKPaint { Typeface = fonts.Typeface(fontName), TextSize = fonts.SizePx(fontName) };
         return ClientWidth(paint, text);
     }
+
+    private static SKColor Faded(FontProvider fonts, SKColor color) =>
+        color.WithAlpha((byte)MathF.Round(color.Alpha * fonts.Alpha));
 
     private static float ClientWidth(SKPaint paint, string text) =>
         text.Sum(ch => Advance(paint, ch.ToString()));
@@ -153,7 +156,7 @@ internal static class TextDrawer
         {
             Typeface = fonts.Typeface(fontName),
             TextSize = fonts.SizePx(fontName),
-            Color = color,
+            Color = Faded(fonts, color),
             IsAntialias = true,
         };
         float baseline = top + MathF.Ceiling(-paint.FontMetrics.Ascent);
@@ -190,7 +193,7 @@ internal static class TextDrawer
         {
             if (run.Text.Length == 0) continue;
             float w = ClientWidth(paint, run.Text);
-            paint.Color = run.Color;
+            paint.Color = Faded(fonts, run.Color);
             DrawGlyphs(canvas, paint, run.Text, x, baseline);
 
             if (run.Underline)
