@@ -69,6 +69,12 @@ public sealed class AppSettings
     /// </summary>
     public string? Language { get; set; }
 
+    /// <summary>
+    /// Whether the update check reports betas too. Null until somebody chose:
+    /// then a beta reports betas and a release only releases.
+    /// </summary>
+    public bool? IncludeBetas { get; set; }
+
     // --- Preview ------------------------------------------------------
 
     /// <summary>
