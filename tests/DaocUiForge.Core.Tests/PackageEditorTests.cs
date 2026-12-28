@@ -434,7 +434,7 @@ public class PackageEditorTests
 
         PackageEditor.CreateWindow(pkg, "custom5_window", 300, 200);
 
-        var files = PackageWriter.CurrentFiles(pkg);
+        var files = PackageWriter.CurrentFiles(pkg).ToDictionary();
         Assert.Contains("custom5_window.xml", files.Keys);
         Assert.Contains("<Name>custom5_window</Name>",
             System.Text.Encoding.UTF8.GetString(files["custom5_window.xml"]));

@@ -26,6 +26,7 @@ public class AppSettingsTests : IDisposable
         var s = new AppSettings();
 
         Assert.True(s.ReopenLastPackage);
+        Assert.Null(s.IncludeBetas);     // null follows the installed version
         Assert.True(s.ShowGrid);
         Assert.True(s.ShowSampleData);
         Assert.True(s.MarkMissing);
@@ -45,6 +46,7 @@ public class AppSettingsTests : IDisposable
         {
             PackageFolder = "/games/daoc/ui/custom",
             ReopenLastPackage = false,
+            IncludeBetas = true,
             LastPackage = "/games/daoc/ui/custom",
             StageColor = "#112233",
             BackdropImage = "/pictures/camelot.png",
@@ -66,6 +68,7 @@ public class AppSettingsTests : IDisposable
 
         Assert.Equal(s.PackageFolder, back.PackageFolder);
         Assert.Equal(s.ReopenLastPackage, back.ReopenLastPackage);
+        Assert.Equal(s.IncludeBetas, back.IncludeBetas);
         Assert.Equal(s.LastPackage, back.LastPackage);
         Assert.Equal(s.StageColor, back.StageColor);
         Assert.Equal(s.BackdropImage, back.BackdropImage);

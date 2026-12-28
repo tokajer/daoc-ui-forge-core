@@ -125,7 +125,16 @@ public sealed class FontProvider : IDisposable
     private SKTypeface? LoadTypeface(string file)
     {
         string? key = FileResolver.Find(_pkg.Files, file);
-        byte[]? bytes = key is not null ? _pkg.Files[key] : null;
+        byte[]? bytes = null;
+        try
+        {
+            if (key is not null) bytes = _pkg.Files[key];
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Read from disk only now, so it may have gone since loading.
+            Log.Default.Warn("Font", $"{key} could not be read: {ex.Message}");
+        }
 
         if (bytes is null && Ingest.GameFolder.Find(_pkg, file) is string gameKey)
         {

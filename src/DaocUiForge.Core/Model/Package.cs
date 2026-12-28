@@ -10,7 +10,7 @@ namespace DaocUiForge.Core.Model;
 /// XML tree (<see cref="WindowDef.Doc"/>). Saving only serialises the tree —
 /// nothing is tracked alongside it.
 /// </summary>
-public sealed class Package
+public sealed class Package : IDisposable
 {
     /// <summary>One entry per &lt;WindowTemplate&gt;.</summary>
     public List<WindowDef> Windows { get; } = new();
@@ -40,8 +40,13 @@ public sealed class Package
     /// Every file of the package: normalised lower-case path → raw bytes.
     /// Textures and fonts are resolved through this.
     /// </summary>
-    public Dictionary<string, byte[]> Files { get; } =
-        new(StringComparer.Ordinal);
+    public PackageFiles Files { get; } = new();
+
+    /// <summary>Where an archive was unpacked to. Null for a folder, which is read in place.</summary>
+    internal Ingest.PackageCache? Cache { get; init; }
+
+    /// <summary>Deletes the unpacked archive. The package cannot be drawn or exported afterwards.</summary>
+    public void Dispose() => Cache?.Dispose();
 
     /// <summary>
     /// The path a file arrived under, in its original spelling: normalised key

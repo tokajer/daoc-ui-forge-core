@@ -323,36 +323,24 @@ public static class PackageWriter
 
     /// <summary>
     /// Every file of the package as it stands: the raw bytes, with the XML of
-    /// each loaded document replaced by the current state of its tree.
+    /// each loaded document replaced by the current state of its tree. Sorted by
+    /// path, and read one file at a time: a package can be hundreds of MB.
     /// </summary>
     /// <param name="changedOnly">
     /// Only the files from <see cref="ChangedFiles"/> — a patch rather than a
     /// package.
     /// </param>
-    public static Dictionary<string, byte[]> CurrentFiles(Package pkg, bool changedOnly = false)
+    public static IEnumerable<KeyValuePair<string, byte[]>> CurrentFiles(Package pkg, bool changedOnly = false)
     {
-        var result = new Dictionary<string, byte[]>(StringComparer.Ordinal);
-
-        if (changedOnly)
-        {
-            foreach (string file in ChangedFiles(pkg))
-                result[file] = SerializeFile(pkg, file);
-            return result;
-        }
-
-        foreach (var kv in pkg.Files)
-            result[kv.Key] = pkg.Docs.ContainsKey(kv.Key)
-                ? SerializeFile(pkg, kv.Key)
-                : kv.Value;
-
         // A document with no bytes behind it is a file this session created
         // (see PackageEditor.CreateWindow). Walking Files alone would leave it
         // out of the export — the window would be in the editor and not in the
         // package.
-        foreach (string key in pkg.Docs.Keys)
-            if (!result.ContainsKey(key)) result[key] = SerializeFile(pkg, key);
+        var keys = changedOnly ? ChangedFiles(pkg) : pkg.Files.Keys.Union(pkg.Docs.Keys);
 
-        return result;
+        foreach (string key in keys.OrderBy(k => k, StringComparer.Ordinal))
+            yield return KeyValuePair.Create(key,
+                pkg.Docs.ContainsKey(key) ? SerializeFile(pkg, key) : pkg.Files[key]);
     }
 
     /// <summary>
@@ -365,16 +353,14 @@ public static class PackageWriter
     /// </summary>
     public static void WriteZip(Package pkg, Stream target, bool changedOnly = false)
     {
-        var files = CurrentFiles(pkg, changedOnly);
-
         // leaveOpen: the caller owns the stream — it may be a FileStream in a
         // using of its own, or a MemoryStream that still has to be read.
         using var zip = new ZipArchive(target, ZipArchiveMode.Create, leaveOpen: true);
-        foreach (var key in files.Keys.OrderBy(k => k, StringComparer.Ordinal))
+        foreach (var (key, bytes) in CurrentFiles(pkg, changedOnly))
         {
             var entry = zip.CreateEntry(pkg.PathOf(key), CompressionLevel.Optimal);
             using var s = entry.Open();
-            s.Write(files[key], 0, files[key].Length);
+            s.Write(bytes);
         }
     }
 
@@ -383,8 +369,20 @@ public static class PackageWriter
     {
         var changed = ChangedFiles(pkg);
 
-        using (var fs = File.Create(path))
-            WriteZip(pkg, fs, changedOnly);
+        // The files are read while the ZIP is written, and that can fail half
+        // way. An existing ZIP is only replaced by a complete one.
+        string part = path + ".part";
+        try
+        {
+            using (var fs = File.Create(part))
+                WriteZip(pkg, fs, changedOnly);
+            File.Move(part, path, overwrite: true);
+        }
+        catch
+        {
+            File.Delete(part);
+            throw;
+        }
 
         ClearDirty(pkg, changed);
     }

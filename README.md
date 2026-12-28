@@ -2,10 +2,10 @@
 
 The UI-free core of DAoC UI Forge: loading, inspecting, editing and rendering
 Dark Age of Camelot user-interface packages (the XML windows, templates,
-textures and fonts of a UI skin). It depends only on the .NET base library and
-SkiaSharp, so it runs headless.
+textures and fonts of a UI skin). It depends only on the .NET base library,
+SkiaSharp and SharpCompress (7z), so it runs headless.
 
-- `Ingest` - reads a package from a folder or ZIP
+- `Ingest` - reads a package from a folder, ZIP or 7z
 - `Model` - the loaded package
 - `Editing` - changes that go straight onto the XML tree, and saving it back
 - `Render` - draws a window the way the game does

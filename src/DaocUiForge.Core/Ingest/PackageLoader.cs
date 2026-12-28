@@ -4,11 +4,13 @@ using System.Xml.Linq;
 using DaocUiForge.Core.Diagnostics;
 using DaocUiForge.Core.Formats;
 using DaocUiForge.Core.Model;
+using SharpCompress.Archives.SevenZip;
+using SharpCompress.Common;
 
 namespace DaocUiForge.Core.Ingest;
 
 /// <summary>
-/// Reads a DAoC user-interface package out of a folder or a ZIP file. Ported
+/// Reads a DAoC user-interface package out of a folder, a ZIP or a 7z file. Ported
 /// from <c>ingest</c> of the HTML original, including every format rule.
 ///
 /// The essential rules, which have to be preserved:
@@ -29,6 +31,10 @@ public static class PackageLoader
     {
         // For the ISO-8859-1 fallback when decoding broken umlauts.
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+
+        // The library stops at 64 MB. 7-Zip's strongest setting uses more, and
+        // packages are published that way (mxn-ui: 256 MB).
+        DictionarySizeLimits.Lzma = DictionarySizeLimits.Lzma2 = 1L << 30;
     }
 
     /// <summary>
@@ -98,64 +104,138 @@ public static class PackageLoader
     private static HashSet<string> SkipSet(IEnumerable<string>? folders) =>
         new(folders ?? DefaultSkippedFolders, StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>Loads from an unpacked folder (recursively).</summary>
+    /// <summary>
+    /// Loads from an unpacked folder (recursively). Its files are read in place
+    /// when they are needed (see <see cref="PackageFiles"/>).
+    /// </summary>
     /// <param name="skipFolders">
     /// Folder names to leave out; null for <see cref="DefaultSkippedFolders"/>,
     /// an empty list for none at all.
     /// </param>
     public static Package LoadFromDirectory(string dir, IEnumerable<string>? skipFolders = null)
     {
-        var files = new Dictionary<string, byte[]>(StringComparer.Ordinal);
-        var original = new Dictionary<string, string>(StringComparer.Ordinal);
-        var skip = SkipSet(skipFolders);
-        var hit = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
-        int metadata = 0, left = 0;
+        // Absolute, because the files are still read long after this returns.
+        dir = Path.GetFullPath(dir);
+        var pkg = new Package();
+        var filter = new PathFilter(skipFolders);
 
         foreach (var path in Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories))
         {
             string rel = Path.GetRelativePath(dir, path).Replace('\\', '/');
-            if (!IsPackageFile(rel)) { metadata++; continue; }
-            if (SkippedFolderOn(rel, skip) is string folder) { hit.Add(folder); left++; continue; }
-            files[FileResolver.NormPath(rel)] = File.ReadAllBytes(path);
-            original[FileResolver.NormPath(rel)] = rel;
+            if (!filter.Takes(rel)) continue;
+
+            string key = FileResolver.NormPath(rel);
+            if (IsXml(key)) pkg.Files[key] = File.ReadAllBytes(path);
+            else pkg.Files.AddOnDisk(key, path);
+            pkg.OriginalPaths[key] = rel;
         }
 
-        ReportSkipped(metadata, left, hit);
-        return Load(files, original);
+        filter.Report();
+        return Load(pkg);
     }
 
-    /// <summary>Loads from a ZIP file.</summary>
-    public static Package LoadFromZip(string zipPath, IEnumerable<string>? skipFolders = null)
+    /// <summary>Loads from a ZIP or 7z file. The content decides which, not the name.</summary>
+    public static Package LoadFromArchive(string path, IEnumerable<string>? skipFolders = null)
     {
-        using var fs = File.OpenRead(zipPath);
+        if (SevenZipArchive.IsSevenZipFile(path))
+        {
+            // Unpacking takes up to twice the archive's dictionary, half a
+            // gigabyte for a strong one, and the library's buffers stay with
+            // the thread that asked for them. So it gets a thread that ends,
+            // and the memory is handed back right away.
+            var pkg = Task.Factory.StartNew(() => LoadFrom7z(path, skipFolders), CancellationToken.None,
+                TaskCreationOptions.LongRunning, TaskScheduler.Default).GetAwaiter().GetResult();
+            GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+            return pkg;
+        }
+
+        using var fs = File.OpenRead(path);
         return LoadFromZip(fs, skipFolders);
     }
 
     /// <summary>Loads from a ZIP stream (an upload, say).</summary>
     public static Package LoadFromZip(Stream zipStream, IEnumerable<string>? skipFolders = null)
     {
-        var files = new Dictionary<string, byte[]>(StringComparer.Ordinal);
-        var original = new Dictionary<string, string>(StringComparer.Ordinal);
-        var skip = SkipSet(skipFolders);
-        var hit = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
-        int metadata = 0, left = 0;
-
         using var zip = new ZipArchive(zipStream, ZipArchiveMode.Read);
-        foreach (var entry in zip.Entries)
+        return Unpack(skipFolders, add =>
         {
-            if (entry.FullName.EndsWith("/")) continue; // folder
-            string rel = entry.FullName.Replace('\\', '/');
-            if (!IsPackageFile(rel)) { metadata++; continue; }
-            if (SkippedFolderOn(rel, skip) is string folder) { hit.Add(folder); left++; continue; }
-            using var es = entry.Open();
-            using var ms = new MemoryStream();
-            es.CopyTo(ms);
-            files[FileResolver.NormPath(rel)] = ms.ToArray();
-            original[FileResolver.NormPath(rel)] = rel;
+            foreach (var entry in zip.Entries)
+                if (!entry.FullName.EndsWith('/')) add(entry.FullName, entry.Open);
+        });
+    }
+
+    private static Package LoadFrom7z(string path, IEnumerable<string>? skipFolders)
+    {
+        using var archive = SevenZipArchive.OpenArchive(path);
+        // One pass from front to back. A 7z is usually packed as a single
+        // block, and opening its entries one by one would unpack everything in
+        // front of each of them again.
+        using var reader = archive.ExtractAllEntries();
+        return Unpack(skipFolders, add =>
+        {
+            while (reader.MoveToNextEntry())
+                if (!reader.Entry.IsDirectory && reader.Entry.Key is { } name) add(name, reader.OpenEntryStream);
+        });
+    }
+
+    /// <summary>Unpack an archive into a cache of its own and load the package from there.</summary>
+    /// <param name="read">Hands every file of the archive to the function it is given.</param>
+    private static Package Unpack(IEnumerable<string>? skipFolders, Action<Action<string, Func<Stream>>> read)
+    {
+        var pkg = new Package { Cache = new PackageCache() };
+        try
+        {
+            var filter = new PathFilter(skipFolders);
+            read((name, open) =>
+            {
+                string rel = name.Replace('\\', '/');
+                if (!filter.Takes(rel)) return;
+
+                string key = FileResolver.NormPath(rel);
+                using var content = open();
+                if (IsXml(key))
+                {
+                    using var ms = new MemoryStream();
+                    content.CopyTo(ms);
+                    pkg.Files[key] = ms.ToArray();
+                }
+                else
+                {
+                    pkg.Files.AddOnDisk(key, pkg.Cache.Add(content));
+                }
+                pkg.OriginalPaths[key] = rel;
+            });
+
+            filter.Report();
+            return Load(pkg);
+        }
+        catch
+        {
+            pkg.Dispose();
+            throw;
+        }
+    }
+
+    /// <summary>Delete the unpacked archives a crashed program left behind.</summary>
+    public static void CleanCache() => PackageCache.DeleteAbandoned();
+
+    private static bool IsXml(string key) => key.EndsWith(".xml", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Decides which files of a source are loaded, and counts the others.</summary>
+    private sealed class PathFilter(IEnumerable<string>? skipFolders)
+    {
+        private readonly HashSet<string> _skip = SkipSet(skipFolders);
+        private readonly SortedSet<string> _hit = new(StringComparer.OrdinalIgnoreCase);
+        private int _metadata, _left;
+
+        public bool Takes(string rel)
+        {
+            if (!IsPackageFile(rel)) { _metadata++; return false; }
+            if (SkippedFolderOn(rel, _skip) is string folder) { _hit.Add(folder); _left++; return false; }
+            return true;
         }
 
-        ReportSkipped(metadata, left, hit);
-        return Load(files, original);
+        public void Report() => ReportSkipped(_metadata, _left, _hit);
     }
 
     /// <summary>
@@ -192,9 +272,12 @@ public static class PackageLoader
         if (originalPaths is not null)
             foreach (var kv in originalPaths) pkg.OriginalPaths[kv.Key] = kv.Value;
 
-        var xmlFiles = pkg.Files.Keys
-            .Where(k => k.EndsWith(".xml", StringComparison.OrdinalIgnoreCase))
-            .ToList();
+        return Load(pkg);
+    }
+
+    private static Package Load(Package pkg)
+    {
+        var xmlFiles = pkg.Files.Keys.Where(IsXml).ToList();
 
         if (xmlFiles.Count == 0) return pkg;
 
