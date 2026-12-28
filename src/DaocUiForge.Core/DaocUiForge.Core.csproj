@@ -5,12 +5,17 @@
     <AssemblyName>DaocUiForge.Core</AssemblyName>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- Core stays deliberately free of UI: SkiaSharp for drawing and
-         images, and otherwise nothing but the standard library. That is what
+         images, SharpCompress for 7z, and otherwise nothing but the standard
+         library. That is what
          lets the format tests run headless. -->
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="SkiaSharp" Version="2.88.9" />
+    <!-- 7z packages. .NET itself reads only ZIP. Not "1.0.0": despite its
+         number that one is older, and it unpacks a solid 7z from the start
+         again for every single file. -->
+    <PackageReference Include="SharpCompress" Version="0.50.12" />
     <!-- ISO-8859-1 (the fallback for broken umlauts in old XML) comes from
          the framework as of .NET 10; no separate package needed. -->
   </ItemGroup>

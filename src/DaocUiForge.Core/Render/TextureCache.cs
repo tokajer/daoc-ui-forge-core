@@ -59,7 +59,15 @@ public sealed class TextureCache : IDisposable
 
         if (fileKey is not null)
         {
-            data = _pkg.Files[fileKey];
+            try
+            {
+                data = _pkg.Files[fileKey];
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Read from disk only now, so it may have gone since loading.
+                Log.Default.Warn("Texture", $"{fileKey} could not be read: {ex.Message}");
+            }
         }
         else if (GameFolder.Find(_pkg, path) is string gameKey)
         {
@@ -92,6 +100,11 @@ public sealed class TextureCache : IDisposable
             if (res is null)
                 Log.Default.Warn("Texture", $"{fileKey} decoded to nothing.");
         }
+
+        // Windows are drawn into a picture first, and Skia puts a full copy of a
+        // mutable bitmap into it on every draw call. A tiled background made
+        // that thousands of copies and gigabytes for a single window.
+        res?.SetImmutable();
 
         _cache[key] = res;
         _fromGameFolder[key] = res is not null && fromGame;

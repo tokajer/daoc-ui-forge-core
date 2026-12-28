@@ -416,7 +416,7 @@ public class PackageWriterTests
         PackageWriter.WriteZip(pkg, ms);
         ms.Position = 0;
 
-        var again = PackageLoader.LoadFromZip(ms);
+        using var again = PackageLoader.LoadFromZip(ms);
         Assert.Equal(3, again.Windows.Count);
         Assert.Equal(4, again.Files["assets/logo.tga"].Length);
         Assert.Equal("99", Xml.Tx(Xml.Sub(Pick(again, "chat").Node, "Position"), "X"));

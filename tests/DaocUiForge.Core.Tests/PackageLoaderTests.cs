@@ -208,7 +208,7 @@ public class PackageLoaderTests
         }
         ms.Position = 0;
 
-        var pkg = PackageLoader.LoadFromZip(ms);
+        using var pkg = PackageLoader.LoadFromZip(ms);
 
         Assert.Contains(pkg.Windows, w => w.Id == "real_win");
         Assert.DoesNotContain(pkg.Files.Keys, k => k.Contains("node_modules", StringComparison.Ordinal));
@@ -234,7 +234,7 @@ public class PackageLoaderTests
         }
         ms.Position = 0;
 
-        var pkg = PackageLoader.LoadFromZip(ms);
+        using var pkg = PackageLoader.LoadFromZip(ms);
 
         Assert.Contains(pkg.Windows, w => w.Id == "real_win");
         Assert.DoesNotContain(pkg.Files.Keys, k => k.StartsWith(".git", StringComparison.Ordinal));

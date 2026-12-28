@@ -12,7 +12,7 @@ namespace DaocUiForge.Core.Editing;
 /// <param name="Added">Imported this session and not yet written out.</param>
 /// <param name="TextureNames">The texture declarations pointing at it.</param>
 public sealed record PackageFile(
-    string Key, string Path, int Bytes, string Kind, bool Added, IReadOnlyList<string> TextureNames);
+    string Key, string Path, long Bytes, string Kind, bool Added, IReadOnlyList<string> TextureNames);
 
 /// <summary>
 /// Every file of the package, not only the declared textures — the resource
@@ -45,14 +45,14 @@ public static class FileCatalog
         foreach (var list in byKey.Values)
             list.Sort(StringComparer.OrdinalIgnoreCase);
 
-        return pkg.Files
-            .Select(f => new PackageFile(
-                f.Key,
-                pkg.PathOf(f.Key),
-                f.Value.Length,
-                KindOf(f.Key),
-                pkg.AddedFiles.Contains(f.Key),
-                byKey.GetValueOrDefault(f.Key) ?? (IReadOnlyList<string>)Array.Empty<string>()))
+        return pkg.Files.Keys
+            .Select(key => new PackageFile(
+                key,
+                pkg.PathOf(key),
+                pkg.Files.SizeOf(key),
+                KindOf(key),
+                pkg.AddedFiles.Contains(key),
+                byKey.GetValueOrDefault(key) ?? (IReadOnlyList<string>)Array.Empty<string>()))
             .OrderBy(f => f.Path, StringComparer.OrdinalIgnoreCase)
             .ToList();
     }
