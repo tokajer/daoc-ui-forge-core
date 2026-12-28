@@ -1,6 +1,6 @@
-# DaocUiForge.Core
+# TokaZerk DAoC UI Forge Core
 
-The UI-free core of DAoC UI Forge: loading, inspecting, editing and rendering
+The UI-free core of TokaZerk DAoC UI Forge: loading, inspecting, editing and rendering
 Dark Age of Camelot user-interface packages (the XML windows, templates,
 textures and fonts of a UI skin). It depends only on the .NET base library,
 SkiaSharp and SharpCompress (7z), so it runs headless.

@@ -15,7 +15,7 @@
          formats its numbers that way too. -->
     <InvariantGlobalization>false</InvariantGlobalization>
     <Version>0.1.0</Version>
-    <Authors>DAoC UI Forge Mitwirkende</Authors>
-    <Product>DAoC UI Forge</Product>
+    <Authors>TokaZerk DAoC UI Forge Core Mitwirkende</Authors>
+    <Product>TokaZerk DAoC UI Forge Core</Product>
   </PropertyGroup>
 </Project>
