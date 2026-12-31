@@ -150,6 +150,9 @@ public static class WindowRenderer
         {
             if (HiddenByTab(ctx, tabMap, def)) continue;
             Fade(!chat || def.Name.LocalName == "ChatControlDef");
+            // In game the rest of a chat window keeps its alpha when another tab is opened.
+            if (chat && def.Name.LocalName != "ChatControlDef")
+                ctx.Textures.Alpha = (ctx.Options.ChatWindowAlpha ?? ctx.Options.Look?.WindowAlpha ?? 100) / 100f;
             // <Visible>false</Visible> hides an element (SetVisibleAction in the game).
             if (Xml.Tx(def, "Visible") == "false") continue;
 

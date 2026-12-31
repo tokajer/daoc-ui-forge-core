@@ -159,6 +159,30 @@ public class ClientBehaviourTests
         Assert.Equal(255, text.Bitmap.GetPixel(5, 5).Alpha);
     }
 
+    [Theory]
+    [InlineData(100, 58)] // another tab is open, the first one has 58
+    [InlineData(58, 58)]
+    [InlineData(58, null)]
+    public void AChatWindow_KeepsTheAlphaOfItsFirstTab(int openTab, int? firstTab)
+    {
+        var pkg = Pkg("""
+            <WindowTemplate><Name>chat</Name><Width>10</Width><Height>10</Height>
+              <TabName>Main</TabName>
+              <ImageAreaDef><Name>i</Name><Width>10</Width><Height>10</Height><TemplateName>red</TemplateName></ImageAreaDef>
+            </WindowTemplate>
+            <Texture><Name>tex</Name><File>tex.png</File></Texture>
+            <ImageAreaTemplate><Name>red</Name><Texture><TextureName>tex</TextureName><TopLeft><X>0</X><Y>0</Y></TopLeft></Texture>
+              <Size><X>10</X><Y>10</Y></Size></ImageAreaTemplate>
+            """, ("tex.png", Png(10, 10, b => b.Erase(SKColors.Red))));
+
+        using var r = Render(pkg, new RenderOptions
+        {
+            Look = new WindowLook(WindowAlpha: openTab), ChatWindowAlpha = firstTab, ShowNativeTabs = false,
+        });
+
+        Assert.InRange(r.Bitmap.GetPixel(5, 5).Alpha, 145, 150);
+    }
+
     private const string Chat = """
         <WindowTemplate><Name>chat</Name><Width>300</Width><Height>120</Height>
           <ChatControlDef><Name>log</Name><Position><X>0</X><Y>20</Y></Position><Width>300</Width><Height>50</Height></ChatControlDef>

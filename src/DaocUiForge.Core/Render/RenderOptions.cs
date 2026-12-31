@@ -76,6 +76,9 @@ public sealed class RenderOptions
     /// <summary>How the player set the window being drawn; null leaves it to the package.</summary>
     public WindowLook? Look { get; set; }
 
+    /// <summary>The alpha of a chat window outside its log, that of its first tab; null takes the one of <see cref="Look"/>.</summary>
+    public int? ChatWindowAlpha { get; set; }
+
     /// <summary>The settings the context menus show: those of the window they were opened on.</summary>
     public WindowLook MenuLook { get; set; } = new();
 
@@ -96,7 +99,7 @@ public sealed class RenderOptions
 }
 
 /// <summary>What the context menu of a window changes. Every chat tab has its own.</summary>
-/// <param name="WindowAlpha">Percentage for everything but the text; on a chat only for the log and its tab.</param>
+/// <param name="WindowAlpha">Percentage for everything but the text; on a chat only for the log and its tab, see <see cref="RenderOptions.ChatWindowAlpha"/>.</param>
 /// <param name="FontSize">Pixels; it only concerns the chat log.</param>
 /// <param name="Channel">The entry of the default channel menu.</param>
 public sealed record WindowLook(int WindowAlpha = 100, int FontAlpha = 100, int FontSize = 13, string Channel = "None");
