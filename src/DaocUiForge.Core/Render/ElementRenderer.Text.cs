@@ -16,15 +16,17 @@ public static partial class ElementRenderer
     /// Colours of the status effects, measured off
     /// <c>status_effect_icon.tga</c>: mez, diz, poison, nearsight. With a
     /// state simulated the name takes on the matching colour — as in the game,
-    /// where <c>group_colorN</c> reflects the effect.
+    /// where <c>group_colorN</c> reflects the effect. Stun and root were measured
+    /// in the 1.129b client.
     /// </summary>
-    private static readonly SKColor[] StateColors =
+    private static readonly Dictionary<int, SKColor> StateColors = new()
     {
-        default,                        // 0 = no state
-        new(0x00, 0xFF, 0xFF),          // 1 mez
-        new(0xFD, 0x8F, 0x4D),          // 2 diz
-        new(0x9B, 0xFF, 0x85),          // 3 poison
-        new(0xD1, 0x9D, 0xFB),          // 4 nearsight
+        [1] = new(0x00, 0xFF, 0xFF),    // mez
+        [2] = new(0xFD, 0x8F, 0x4D),    // diz
+        [3] = new(0x9B, 0xFF, 0x85),    // poison
+        [4] = new(0xD1, 0x9D, 0xFB),    // nearsight
+        [7] = new(0x63, 0x63, 0xFB),    // stun
+        [8] = new(0xFF, 0xFF, 0x00),    // root
     };
 
     /// <summary>
@@ -47,9 +49,9 @@ public static partial class ElementRenderer
             string? hex = RefColor(s.Ctx.Reference.Colors, cad);
             if (hex is not null && TryHex(hex, out var fromAdapter)) col = fromAdapter;
 
-            int st = s.Opt.SimulatedState;
-            if (st > 0 && st < StateColors.Length && IsGroupColor(cad))
-                col = StateColors[st];
+            if (IsGroupColor(cad)
+                && StateColors.TryGetValue(StateOf(s, "group_status" + cad["group_color".Length..]), out var effect))
+                col = effect;
         }
 
         /* The text has to be resolved before the height is: without <Height>

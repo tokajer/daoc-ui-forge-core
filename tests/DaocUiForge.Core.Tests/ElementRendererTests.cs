@@ -2,6 +2,7 @@ using System.Text;
 using System.Xml.Linq;
 using DaocUiForge.Core.Ingest;
 using DaocUiForge.Core.Model;
+using DaocUiForge.Core.Reference;
 using DaocUiForge.Core.Render;
 using SkiaSharp;
 using Xunit;
@@ -424,6 +425,38 @@ public class ElementRendererTests
         var wrongState = Render(pkg, def, opt: new RenderOptions { SimulatedState = 2 });
         Assert.NotNull(wrongState);
         Assert.False(wrongState.Visible);
+    }
+
+    [Theory]
+    [InlineData("mez", 1)]
+    [InlineData("diz", 2)]
+    [InlineData("psn", 3)]
+    [InlineData("ns", 4)]
+    [InlineData("stun", 7)]
+    [InlineData("root", 8)]
+    public void EffectIcon_ShowsTheStatusOfItsGroupMember(string effect, int level)
+    {
+        var pkg = Pkg($"""
+            <Interface>
+              <StatusIconTemplate><Name>grp_{effect}</Name>
+                <TextureName>fx</TextureName><Width>16</Width><Height>16</Height>
+                <MaxLevels>106</MaxLevels>
+              </StatusIconTemplate>
+            </Interface>
+            """);
+        var values = ReferenceData.Default.With(new Dictionary<string, string> { ["group_status1"] = level.ToString() });
+        using var bmp = new SKBitmap(200, 100);
+        using var canvas = new SKCanvas(bmp);
+        using var ctx = new RenderContext(pkg, new RenderOptions(), values);
+        bool Shows(int member) => ElementRenderer.Render(canvas, ctx, Def($"<StatusIconDef><TemplateName>grp_{effect}</TemplateName>"
+            + $"<AdapterName>group_status{member}</AdapterName></StatusIconDef>"), 200, 100)!.Visible;
+
+        Assert.True(Shows(1));
+        Assert.False(Shows(0));
+
+        // A state chosen for the whole group comes first.
+        ctx.Options.SimulatedState = level == 1 ? 2 : 1;
+        Assert.False(Shows(1));
     }
 
     [Fact]

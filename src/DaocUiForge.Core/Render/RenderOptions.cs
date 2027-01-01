@@ -17,8 +17,9 @@ public sealed class RenderOptions
     public string? ActiveTab { get; set; }
 
     /// <summary>
-    /// Simulated status effect: 0 none, 1 mez, 2 diz, 3 poison,
-    /// 4 nearsight.
+    /// Simulated status effect of the whole group: 0 none, 1 mez, 2 diz (disease),
+    /// 3 poison, 4 nearsight, 7 stun, 8 root. With 0 each member has the one its
+    /// <c>group_statusN</c> names in the sample values.
     /// </summary>
     public int SimulatedState { get; set; }
 

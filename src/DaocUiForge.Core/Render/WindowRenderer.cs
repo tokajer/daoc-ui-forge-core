@@ -55,9 +55,9 @@ public static class WindowRenderer
     /// </summary>
     private const float NativeTabBarHeight = 16f;
 
-    /// <summary>Effect templates: <c>*_mez</c>, <c>*_diz</c>, <c>*_psn</c>, <c>*_ns</c>.</summary>
+    /// <summary>Effect templates: <c>*_mez</c>, <c>*_diz</c>, <c>*_psn</c>, <c>*_ns</c>, <c>*_stun</c>, <c>*_root</c>.</summary>
     private static readonly Regex EffectTemplate =
-        new(@"(_mez|_diz|_psn|_ns)\d?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        new(@"(_mez|_diz|_psn|_ns|_stun|_root)\d?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     /// <summary>Group colours: <c>group_color1</c> … (they override a fixed &lt;Color&gt;).</summary>
     private static readonly Regex GroupColor =

@@ -207,18 +207,19 @@ public static partial class ElementRenderer
         int forceLevel = 0;
 
         /* Simulating a state.
-           Effect icons (mez, diz, poison, nearsight) all live in the same
+           Effect icons (mez, diz, poison, nearsight, stun, root) all live in the same
            texture, one row per effect via TextureStart. Which effect shows is
            decided in the game by the LEVEL the adapter supplies (e.g.
            group_status0) — not by showing and hiding.
            Measured off status_effect_icon.tga:
              level 1 = mez (cyan), 2 = diz (orange),
-             level 3 = poison (green), 4 = nearsight (purple), 0 = empty. */
+             level 3 = poison (green), 4 = nearsight (purple), 0 = empty.
+           The 1.129b client added 7 = stun and 8 = root (tested 2026-12-31). */
         int effect = EffectOf(s.TplName);
         if (effect != 0)
         {
             // With no state chosen nothing is active (as with "healthy" in the game).
-            if (s.Opt.SimulatedState != effect) { s.Hidden = true; return; }
+            if (StateOf(s, SampleData.AdapterOf(s.Def)) != effect) { s.Hidden = true; return; }
             forceLevel = effect;   // draw exactly the level the icon carries
         }
 
@@ -289,7 +290,18 @@ public static partial class ElementRenderer
         if (EndsWithEffect(tn, "_diz")) return 2;
         if (EndsWithEffect(tn, "_psn")) return 3;
         if (EndsWithEffect(tn, "_ns")) return 4;
+        if (EndsWithEffect(tn, "_stun")) return 7;
+        if (EndsWithEffect(tn, "_root")) return 8;
         return 0;
+    }
+
+    /// <summary>The effect a group member has: the simulated one, else that of the sample values.</summary>
+    private static int StateOf(ElState s, string statusAdapter)
+    {
+        if (s.Opt.SimulatedState > 0) return s.Opt.SimulatedState;
+        return s.Opt.ShowSampleData
+            && s.Ctx.Reference.Current.TryGetValue(statusAdapter.ToLowerInvariant(), out string? value)
+            && int.TryParse(value, out int state) ? state : 0;
     }
 
     /// <summary>Equivalent to <c>/_mez\d?$/</c>: the ending, optionally with a digit.</summary>
